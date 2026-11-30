@@ -44,7 +44,7 @@ if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 
 Copy-Item $exe (Join-Path $dest "EmbroideryCraft.exe")
-foreach ($f in @("LICENSE", "README.md", "THIRD-PARTY-LICENSES.md", "THIRD-PARTY-LICENSES.yaml")) {
+foreach ($f in @("LICENSE", "README.md", "README.es.md", "THIRD-PARTY-LICENSES.md", "THIRD-PARTY-LICENSES.yaml")) {
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $dest }
 }

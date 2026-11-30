@@ -58,7 +58,7 @@ if command -v strip >/dev/null 2>&1; then
     strip --strip-unneeded "$dest/embroiderycraft" 2>/dev/null || true
 fi
 
-for f in LICENSE README.md THIRD-PARTY-LICENSES.md THIRD-PARTY-LICENSES.yaml; do
+for f in LICENSE README.md README.es.md THIRD-PARTY-LICENSES.md THIRD-PARTY-LICENSES.yaml; do
     [ -f "$f" ] && cp "$f" "$dest/"
 done
 [ -d docs ] && cp -R docs "$dest/docs"
