@@ -1,0 +1,18 @@
+# Configuración de `cargo audit` para EmbroideryCraft.
+#
+# La aplicación se distribuye para Windows x64 (toolchain
+# `x86_64-pc-windows-gnu`). Las únicas alertas de seguridad que quedan en
+# `Cargo.lock` llegan por dependencias que solo se compilan en Linux
+# (accesibilidad AT-SPI de eframe/accesskit). En el árbol Windows no existen:
+#
+#   cargo tree -i quick-xml@0.30.0 --target x86_64-pc-windows-gnu
+#   warning: nothing to print.
+#
+# Por eso se ignoran aquí; si algún día se publica una versión Linux habrá que
+# actualizar eframe/accesskit (zbus_xml 4 usa quick-xml 0.30, sin parche
+# compatible) o eliminar el soporte de accesibilidad.
+[advisories]
+ignore = [
+    "RUSTSEC-2026-0194", # quick-xml 0.30: atributos duplicados (solo Linux)
+    "RUSTSEC-2026-0195", # quick-xml 0.30: agotamiento de memoria (solo Linux)
+]

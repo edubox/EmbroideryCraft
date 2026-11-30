@@ -1,0 +1,37 @@
+[package]
+name = "embroiderycraft"
+version = "1.0.0"
+edition = "2021"
+description = "EmbroideryCraft — editor y visor de bordados (digitalización, formatos de máquina y colorways)"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/edubox/EmbroideryCraft"
+readme = "README.md"
+
+[dependencies]
+eframe = { version = "0.29", default-features = false, features = ["default_fonts", "accesskit", "wgpu", "x11", "wayland"] }
+egui = "0.29"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+flate2 = "1"
+rfd = "0.15"
+ab_glyph = "0.2"
+env_logger = "0.11"
+log = "0.4"
+serialport = "4"
+semver = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_Security",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true

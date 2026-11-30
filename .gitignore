@@ -1,0 +1,14 @@
+/target/
+/dist/
+/reference/
+/shot*.png
+*.exe
+*.pdb
+*.ilk
+
+# Documentos internos: se conservan en local, no se publican
+/HANDOFF.md
+/PROYECTO.md
+
+# Restos locales de iconos que no deben subirse
+/assets/brand/toolbox/embroiderycraft-toolbox-icons.zip
