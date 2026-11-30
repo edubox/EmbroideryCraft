@@ -1,5 +1,7 @@
 # EmbroideryCraft — Manual de usuario
 
+**Español** · [English](manual.en.md)
+
 **Versión 1.0.0** · Licencia GPL-3.0-or-later
 Proyecto: <https://github.com/edubox/EmbroideryCraft>
 

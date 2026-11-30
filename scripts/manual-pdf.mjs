@@ -7,6 +7,7 @@
 // Uso:
 //   node scripts/manual-pdf.mjs
 //   node scripts/manual-pdf.mjs --input docs/manual/manual.md --output docs/manual/manual.pdf
+//   node scripts/manual-pdf.mjs --lang en        (idioma del HTML y del pie de página)
 //   node scripts/manual-pdf.mjs --keep-html      (deja el HTML intermedio para depurar)
 //
 // Requisitos: Node 22 o superior (WebSocket global) y Microsoft Edge o Chrome.
@@ -28,6 +29,7 @@ function opciones(argv) {
     input: path.join(RAIZ, "docs", "manual", "manual.md"),
     output: path.join(RAIZ, "docs", "manual", "manual.pdf"),
     browser: process.env.EC_BROWSER || "",
+    lang: "",
     keepHtml: false,
   };
   for (let i = 2; i < argv.length; i++) {
@@ -35,9 +37,10 @@ function opciones(argv) {
     if (a === "--input") o.input = path.resolve(argv[++i]);
     else if (a === "--output") o.output = path.resolve(argv[++i]);
     else if (a === "--browser") o.browser = argv[++i];
+    else if (a === "--lang") o.lang = argv[++i].toLowerCase();
     else if (a === "--keep-html") o.keepHtml = true;
     else if (a === "--help" || a === "-h") {
-      console.log("Uso: node scripts/manual-pdf.mjs [--input md] [--output pdf] [--browser exe] [--keep-html]");
+      console.log("Uso: node scripts/manual-pdf.mjs [--input md] [--output pdf] [--browser exe] [--lang es|en] [--keep-html]");
       process.exit(0);
     } else {
       console.error(`Opción desconocida: ${a}`);
@@ -48,6 +51,25 @@ function opciones(argv) {
 }
 
 const opt = opciones(process.argv);
+
+// El idioma se puede forzar con --lang; si no, se deduce del nombre del archivo
+// (manual.md -> es, manual.en.md -> en).
+const IDIOMA = opt.lang || (/\.en\.md$/i.test(opt.input) ? "en" : "es");
+const TEXTOS = {
+  es: {
+    titulo: "EmbroideryCraft — Manual de usuario",
+    pie: "EmbroideryCraft · Manual de usuario",
+    pagina: "Página",
+    de: "de",
+  },
+  en: {
+    titulo: "EmbroideryCraft — User Manual",
+    pie: "EmbroideryCraft · User Manual",
+    pagina: "Page",
+    de: "of",
+  },
+};
+const T = TEXTOS[IDIOMA] || TEXTOS.es;
 
 // ---------------------------------------------------------------------------
 // Markdown -> HTML
@@ -335,10 +357,10 @@ function convertir(md) {
 
 function paginaHtml(cuerpo, baseUrl) {
   return `<!DOCTYPE html>
-<html lang="es">
+<html lang="${escaparAtributo(IDIOMA)}">
 <head>
 <meta charset="utf-8">
-<title>EmbroideryCraft — Manual de usuario</title>
+<title>${escaparAtributo(T.titulo)}</title>
 <base href="${escaparAtributo(baseUrl)}">
 <style>
   @page { size: A4; }
@@ -626,8 +648,8 @@ async function imprimir(url, pdf, navegador) {
 
     const pie =
       '<div style="width:100%;font-family:\'Segoe UI\',Arial,sans-serif;font-size:8.5px;color:#7b869b;text-align:center;">' +
-      "EmbroideryCraft · Manual de usuario&nbsp;&nbsp;·&nbsp;&nbsp;Página " +
-      '<span class="pageNumber"></span> de <span class="totalPages"></span></div>';
+      `${T.pie}&nbsp;&nbsp;·&nbsp;&nbsp;${T.pagina} ` +
+      '<span class="pageNumber"></span> ' + T.de + ' <span class="totalPages"></span></div>';
 
     const base = {
       printBackground: true,

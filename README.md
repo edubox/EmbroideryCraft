@@ -1,101 +1,105 @@
 # EmbroideryCraft
 
-**Editor y visor de bordados open source**, escrito en Rust con
+**English** · [Español](README.es.md)
+
+**Open source embroidery editor and viewer**, written in Rust with
 [egui](https://github.com/emilk/egui).
 
-[![Licencia: GPL v3 o posterior](https://img.shields.io/badge/licencia-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-stable-orange.svg)](https://www.rust-lang.org/)
 
-EmbroideryCraft es una aplicación de escritorio para **digitalizar, editar y
-visualizar diseños de bordado**. Trabaja en milímetros con el eje Y hacia
-arriba, compila objetos editables a puntadas reales y exporta a los formatos
-que usan las máquinas de bordar domésticas e industriales.
+EmbroideryCraft is a desktop application to **digitize, edit and preview
+embroidery designs**. It works in millimetres with the Y axis pointing up,
+compiles editable objects into real stitches, and exports to the formats used by
+home and industrial embroidery machines.
 
-![Pantalla de inicio de EmbroideryCraft](docs/screenshots/comienzo.png)
+![EmbroideryCraft start screen](docs/screenshots/comienzo.png)
 
-## Características
+## Features
 
-### Digitalización
+### Digitizing
 
-- Puntada **corrida**, **triple** y **bean** (ida-vuelta-ida).
-- **Satén** de línea y columnas satén con entradas **A, B y C** (bordes
-  suavizados y subcapa central).
-- **Relleno** por barrido con ángulo y densidad configurables.
-- Formas cerradas: polígono, círculo, elipse, rectángulo, diamante, hexágono y
-  arco de tres clics.
-- **Lettering con fuentes TTF/OTF reales**: acentos, ñ, minúsculas, cifras y
-  varias líneas. Incluye tres fuentes libres (Noto Sans, Noto Sans Bold y Noto
-  Serif) y usa también las **tipografías instaladas en el sistema**, con buscador
-  en el selector y carga bajo demanda. La ventana **Letras refinadas** ajusta
-  fuente, altura, entreletra, línea base y letra satén en bloque, y permite añadir
-  pares de **kerning manual** en mm.
-- **Digitalización automática** de PNG/JPG/WebP con recorte de fondo y
-  **foto-bordado**: retratos de 2–8 colores (o grises) con densidad variable,
-  más densos en las sombras y más abiertos en las luces.
-- **Rellenos especiales**: **aplique**, **punto de cruz** y **encaje FSL**
-  (hilo libre) sustituyen al relleno normal sin perder la geometría editable,
-  con intensidad ajustable.
-- **Importación vectorial** de **SVG**, **EPS** y **AI clásico**: cada forma se
-  convierte en un relleno o una corrida editable, con agujeros por anidamiento y
-  el hilo más cercano de la paleta.
-- **Tutorial completo** en [`docs/tutorial.md`](docs/tutorial.md) y
-  [`docs/tutorial.pdf`](docs/tutorial.pdf), y **manual de usuario** con capturas
-  y figuras de cada grupo de herramientas en
-  [`docs/manual/manual.md`](docs/manual/manual.md) y
-  [`docs/manual/manual.pdf`](docs/manual/manual.pdf).
-- **Reforma**: arrastra puntos de control, doble clic en un tramo para insertar
-  un punto y clic derecho sobre un punto para borrarlo.
-- **Selección libre, polígono y polilínea**, formas a mano alzada, ángulo de
-  puntada y capas de visualización de nodos/ángulos/entrada-salida.
-- Catálogo completo de herramientas y su estado en
-  [`docs/paleta-completa.md`](docs/paleta-completa.md).
-- Paletas de **12 motivos de contorno** y **12 motivos de relleno** aplicados al
-  compilar las puntadas, con administrador de motivos que aplica a la selección
-  o fija el valor de los objetos nuevos.
-- **Lentejuelas** simuladas: rellena una forma con una rejilla de discos de
-  anillo satén y fijación central, con diámetro, separación y volteo ajustables.
-- **Colorways** múltiples con hilos editables para probar combinaciones de color
-  sin tocar el diseño.
+- **Running**, **triple** and **bean** stitches (forward-back-forward).
+- Line **satin** and satin columns with **A, B and C** entries (smoothed edges
+  and a central underlay).
+- **Fill** with configurable angle and density.
+- Closed shapes: polygon, circle, ellipse, rectangle, diamond, hexagon and
+  three-click arc.
+- **Lettering with real TTF/OTF fonts**: accents, ñ, lowercase, digits and
+  multiple lines. Three free fonts are bundled (Noto Sans, Noto Sans Bold and
+  Noto Serif) and the **fonts installed on the system** are used too, with a
+  search field in the picker and on-demand loading. The **Refined letters**
+  window adjusts font, height, letter spacing, baseline and satin lettering as a
+  block, and lets you add manual **kerning** pairs in mm.
+- **Automatic digitizing** of PNG/JPG/WebP with background removal and
+  **photo-stitch**: 2–8 colour portraits (or greyscale) with variable density,
+  denser in the shadows and more open in the highlights.
+- **Special fills**: **appliqué**, **cross stitch** and **FSL lace** (free
+  standing lace) replace the normal fill without losing the editable geometry,
+  with adjustable intensity.
+- **Vector import** of **SVG**, **EPS** and classic **AI**: each shape becomes
+  an editable fill or run, with holes detected by nesting and the nearest thread
+  from the palette.
+- **Full tutorial** in [`docs/tutorial.md`](docs/tutorial.md) (in Spanish) and
+  [`docs/tutorial.pdf`](docs/tutorial.pdf), and a **user manual** with
+  screenshots and figures for every tool group in
+  [`docs/manual/manual.en.md`](docs/manual/manual.en.md) /
+  [`docs/manual/manual-en.pdf`](docs/manual/manual-en.pdf) (English) and
+  [`docs/manual/manual.md`](docs/manual/manual.md) /
+  [`docs/manual/manual.pdf`](docs/manual/manual.pdf) (Spanish).
+- **Reshape**: drag control points, double-click a span to insert a point and
+  right-click a point to delete it.
+- **Free, polygon and polyline selection**, freehand shapes, stitch angle and
+  view layers for nodes/angles/entry-exit.
+- Complete catalogue of tools and their state in
+  [`docs/paleta-completa.md`](docs/paleta-completa.md) (in Spanish).
+- Palettes of **12 outline motifs** and **12 fill motifs** applied when the
+  stitches are compiled, with a motif manager that applies to the selection or
+  sets the value for new objects.
+- Simulated **sequins**: fills a shape with a grid of satin-ring discs with a
+  central tack, with adjustable diameter, spacing and flipping.
+- Multiple **colorways** with editable threads to try colour combinations
+  without touching the design.
 
-### Automatización y ayudas
+### Automation and helpers
 
-- **Gráficos de referencia**: importa una imagen **PNG, JPG/JPEG o WebP** como
-  capa de bitmap bajo el bordado, con opacidad, tamaño y posición ajustables.
-- **Diseño inteligente / vectorización**: convierte una imagen PNG, JPG/JPEG o
-  WebP en rellenos con sus agujeros y el hilo más cercano de la paleta; área
-  mínima, simplificación y umbrales configurables.
-- **Telas automáticas** y **bastidor automático** según el tipo de tejido y el
-  tamaño real del diseño.
-- **Reproductor paso a paso** con porcentaje, posición de la aguja y avance de
-  una puntada; al cerrar la ventana se detiene y se ve el diseño completo.
-- **Vista 3D (prenda)**: simula el bordado sobre tela plana, camiseta o toalla,
-  con giro, zoom, relieve y volumen de hilo.
-- **Dividir en varios bastidores**: reparte el diseño en piezas que caben en la
-  máquina, con solape, patrón de nombres, vista previa y exportación por pieza.
-- **Conversión por lotes**: convierte muchos archivos a la vez, con carpeta de
-  salida, formato, nombres automáticos y división opcional por bastidor.
-- **Grupos de barras de herramientas** para guardar espacios de trabajo
-  (Digitalizar, Editar, Lettering, Todo o los tuyos).
+- **Reference graphics**: import a **PNG, JPG/JPEG or WebP** image as a bitmap
+  layer under the embroidery, with adjustable opacity, size and position.
+- **Smart design / vectorization**: turns a PNG, JPG/JPEG or WebP image into
+  fills with their holes and the nearest thread from the palette; minimum area,
+  simplification and thresholds are configurable.
+- **Automatic fabrics** and **automatic hoop** based on the fabric type and the
+  real size of the design.
+- **Step-by-step player** with percentage, needle position and single-stitch
+  advance; closing the window stops it and shows the whole design.
+- **3D view (garment)**: simulates the embroidery on flat fabric, a T-shirt or a
+  towel, with rotation, zoom, relief and thread volume.
+- **Split into multiple hoops**: divides the design into pieces that fit the
+  machine, with overlap, name pattern, preview and per-piece export.
+- **Batch conversion**: converts many files at once, with output folder, format,
+  automatic names and optional splitting by hoop.
+- **Toolbar groups** to save workspaces (Digitize, Edit, Lettering, All or your
+  own).
 
-### Edición y visor
+### Editing and viewer
 
-- Lienzo en milímetros con cuadrícula, reglas, retícula de origen, zoom con la
-  rueda y desplazamiento.
-- Selección simple y por marco, mover, escalar, girar 90°, inclinar y espejar.
-- Deshacer/rehacer (100 pasos), cortar, copiar, pegar, seleccionar todo y borrar.
-- Cinta contextual con las opciones de la herramienta activa y docker de
-  propiedades del objeto. Las barras se adaptan: si un control no cabe a lo
-  ancho, baja a una nueva fila en lugar de perderse.
-- Barra de estado con ayuda contextual de cada herramienta y **posición del
-  puntero** en mm sobre el lienzo.
-- Al dibujar, **Shift** ajusta a pasos de 1 mm y **Ctrl** a pasos de 10 mm; las
-  formas muestran una etiqueta con su tamaño mientras se crean.
-- Tema claro u oscuro (`Ventana → Tema`); el lienzo conserva el color de tela.
-- TrueView opcional: hilo grueso con sombra desplazada y brillo.
+- Canvas in millimetres with grid, rulers, origin crosshair, wheel zoom and
+  panning.
+- Single and marquee selection, move, scale, rotate 90°, skew and mirror.
+- Undo/redo (100 steps), cut, copy, paste, select all and delete.
+- Contextual ribbon with the active tool's options and a docker for object
+  properties. Bars adapt: if a control does not fit the width, it moves to a new
+  row instead of being lost.
+- Status bar with contextual help for each tool and the **pointer position** in
+  mm over the canvas.
+- While drawing, **Shift** snaps to 1 mm steps and **Ctrl** to 10 mm steps; shapes
+  show a size label while they are being created.
+- Light or dark theme (`Ventana → Tema`); the canvas keeps the fabric colour.
+- Optional TrueView: thick thread with a displaced shadow and sheen.
 
-### Formatos
+### Formats
 
-| Formato | Leer | Escribir |
+| Format | Read | Write |
 |---|---|---|
 | DST (Tajima) | ✅ | ✅ |
 | EXP (Melco) | ✅ | ✅ |
@@ -109,65 +113,65 @@ que usan las máquinas de bordar domésticas e industriales.
 | U01 (Barudan) | ✅ | ✅ |
 | JPX (Janome) | ✅ | — |
 | SHV (Husqvarna Viking) | ✅ | — |
-| EMB | solo vista previa | - |
+| EMB | preview only | - |
 
-Los formatos se contrastan con las especificaciones abiertas de la comunidad
-(por ejemplo, [pyembroidery](https://github.com/EmbroidePy/pyembroidery), MIT).
+Formats are checked against the community's open specifications (for example,
+[pyembroidery](https://github.com/EmbroidePy/pyembroidery), MIT).
 
-**EMB** es un contenedor de digitalización por objetos: guarda satén, relleno,
-lettering, etc. y el programa que lo creó genera las puntadas al abrirlo, así
-que no se puede convertir a DST sin reimplementar su modelo de objetos.
-EmbroideryCraft extrae su **vista previa** (`TRUEVIEW_ICON`) y la ofrece en
-*Importar gráfico* y *Digitalización automática* como imagen para trazar encima.
-El formato de trabajo por defecto es **DST**.
+**EMB** is an object-based digitizing container: it stores satin, fill,
+lettering, etc. and the program that created it generates the stitches when it
+opens the file, so it cannot be converted to DST without reimplementing its
+object model. EmbroideryCraft extracts its **preview** (`TRUEVIEW_ICON`) and
+offers it in *Import graphic* and *Automatic digitizing* as an image to trace
+over. The default working format is **DST**.
 
-### Conexión a máquinas
+### Machine connection
 
-- Envío por **puerto serie** (8N1, handshake hardware, 9600/38400 baudios).
-- Envío por **TCP/LAN**.
-- **Carpeta de salida para pendrive** (deja el diseño en una carpeta lista para
-  copiar a la memoria USB; la Caydo CE01 no tiene conexión por cable).
-- **Exportación para pendrive**: `Archivo → Exportar para Caydo (PES + DST + EXP)`
-  genera los tres formatos a la vez con nombres FAT 8.3 en mayúsculas, para que la
-  CE01 elija el que mejor conserve los colores (PES) o el más universal (DST).
-  Después se copia la carpeta al pendrive y se conecta a la máquina.
-- **Simulador** para probar el flujo sin hardware.
-- El envío corre en segundo plano con barra de progreso, tiempo transcurrido y
-  botón Cancelar; se usa el formato configurado en cada conexión.
-- **Cola multi-máquina**: encola el diseño para una conexión y la cola envía los
-  pendientes en orden, con estado por trabajo (En cola, Enviando, Hecho, Error,
-  Cancelado) y cancelación de toda la cola.
-- Configuración de conexiones en `Configuración → Hardware Setup`.
+- Sending over **serial port** (8N1, hardware handshake, 9600/38400 baud).
+- Sending over **TCP/LAN**.
+- **Output folder for a USB drive** (leaves the design in a folder ready to copy
+  to the USB stick; the Caydo CE01 has no cable connection).
+- **Export for USB drive**: `Archivo → Exportar para Caydo (PES + DST + EXP)`
+  generates all three formats at once with uppercase FAT 8.3 names, so the CE01
+  can pick the one that best preserves colours (PES) or the most universal one
+  (DST). Then copy the folder to the USB drive and plug it into the machine.
+- **Simulator** to test the flow without hardware.
+- Sending runs in the background with a progress bar, elapsed time and a Cancel
+  button; the format configured for each connection is used.
+- **Multi-machine queue**: queues the design for a connection and the queue sends
+  pending jobs in order, with per-job status (Queued, Sending, Done, Error,
+  Cancelled) and cancellation of the whole queue.
+- Connections are configured in `Configuración → Hardware Setup`.
 
-## Ejemplo de lettering
+## Lettering example
 
-![Ejemplo de lettering con acentos y ñ](docs/lettering-preview.png)
+![Lettering example with accents and ñ](docs/lettering-preview.png)
 
-## Descargas
+## Downloads
 
-Las versiones listas para probar se publican en
+Ready-to-try versions are published in
 [**Releases**](https://github.com/edubox/EmbroideryCraft/releases):
 
-- **Windows x64**: `EmbroideryCraft-<versión>-win64.zip` — extrae el ZIP y
-  ejecuta `Instalar EmbroideryCraft.exe`; incluye el desinstalador gráfico y
-  las DLLs de runtime.
-- **Linux x86_64**: `EmbroideryCraft-<versión>-linux-x86_64.tar.gz` — binario,
-  lanzador `.desktop` e `instalar.sh` / `desinstalar.sh` para `~/.local`.
+- **Windows x64**: `EmbroideryCraft-<version>-win64.zip` — extract the ZIP and
+  run `Instalar EmbroideryCraft.exe`; it includes the graphical uninstaller and
+  the runtime DLLs.
+- **Linux x86_64**: `EmbroideryCraft-<version>-linux-x86_64.tar.gz` — binary,
+  `.desktop` launcher and `instalar.sh` / `desinstalar.sh` for `~/.local`.
 
-## Requisitos
+## Requirements
 
-Probado en **Windows 10/11** con la toolchain
-`stable-x86_64-pc-windows-gnu`. Para compilar hacen falta:
+Tested on **Windows 10/11** with the `stable-x86_64-pc-windows-gnu` toolchain.
+To build you need:
 
-- [Rust](https://rustup.rs/) estable.
-- **WinLibs MinGW-w64** con `dlltool` (el de rustup puede fallar con
+- Stable [Rust](https://rustup.rs/).
+- **WinLibs MinGW-w64** with `dlltool` (the one from rustup may fail with
   `raw-dylib`).
-- Opcional: **Mesa llvmpipe** si trabajas en una máquina virtual sin GPU
-  compatible. Las DLLs (`opengl32.dll`, `libEGL.dll`, `libGLESv2.dll`,
-  `libgallium_wgl.dll`, …) deben copiarse junto al ejecutable.
+- Optional: **Mesa llvmpipe** if you work on a virtual machine without a
+  compatible GPU. The DLLs (`opengl32.dll`, `libEGL.dll`, `libGLESv2.dll`,
+  `libgallium_wgl.dll`, …) must be copied next to the executable.
 
-En **Linux x86_64** hace falta Rust estable y las dependencias de desarrollo de
-X11/Wayland, OpenGL y udev. En Debian/Ubuntu:
+On **Linux x86_64** you need stable Rust and the X11/Wayland, OpenGL and udev
+development dependencies. On Debian/Ubuntu:
 
 ```bash
 sudo apt install build-essential pkg-config libxkbcommon-dev libwayland-dev \
@@ -175,10 +179,10 @@ sudo apt install build-essential pkg-config libxkbcommon-dev libwayland-dev \
   libgl1-mesa-dev libegl1-mesa-dev libudev-dev
 ```
 
-La aplicación usa wgpu, así que necesita drivers Vulkan u OpenGL. En máquinas
-virtuales sin GPU, `mesa-vulkan-drivers` (lavapipe) suele bastar.
+The application uses wgpu, so it needs Vulkan or OpenGL drivers. On virtual
+machines without a GPU, `mesa-vulkan-drivers` (lavapipe) is usually enough.
 
-## Compilar y ejecutar
+## Build and run
 
 ```powershell
 $mingwbin = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin"
@@ -187,7 +191,7 @@ $env:PATH = "$mingwbin;$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo run --release
 ```
 
-El binario queda en `target\release\embroiderycraft.exe`.
+The binary ends up in `target\release\embroiderycraft.exe`.
 
 Tests:
 
@@ -195,142 +199,137 @@ Tests:
 cargo test --release
 ```
 
-Genera además una vista previa de las puntadas de lettering (test ignorado):
+This also generates a preview of the lettering stitches (ignored test):
 
 ```powershell
 cargo test --release preview_lettering -- --ignored
 ```
 
-Paquete portable para Windows x64 (exe + DLLs de runtime + licencias + docs):
+Portable package for Windows x64 (exe + runtime DLLs + licences + docs):
 
 ```powershell
 .\scripts\empaquetar.ps1
 ```
 
-El ZIP queda en `dist\EmbroideryCraft-<versión>-win64.zip`. Usa `-NoBuild`
-para reutilizar los binarios ya compilados y `-WithMesa` si lo vas a ejecutar
-en una máquina virtual sin GPU compatible (incluye llvmpipe). El ZIP incluye
-`Instalar EmbroideryCraft.exe`, `Desinstalar EmbroideryCraft.exe` y
-`version.txt`; los scripts `scripts/instalar.ps1` / `scripts/desinstalar.ps1`
-siguen en el repositorio para automatizar la instalación desde la línea de
-órdenes.
+The ZIP is written to `dist\EmbroideryCraft-<version>-win64.zip`. Use `-NoBuild`
+to reuse already-compiled binaries and `-WithMesa` if you are going to run it on
+a virtual machine without a compatible GPU (bundles llvmpipe). The ZIP includes
+`Instalar EmbroideryCraft.exe`, `Desinstalar EmbroideryCraft.exe` and
+`version.txt`; the `scripts/instalar.ps1` / `scripts/desinstalar.ps1` scripts stay
+in the repository to automate installation from the command line.
 
-En Linux:
+On Linux:
 
 ```bash
 cargo run --release
 ./scripts/empaquetar-linux.sh
 ```
 
-Genera `dist/EmbroideryCraft-<versión>-linux-x86_64.tar.gz` con el binario,
-licencias, documentación, icono, lanzador `.desktop` e `instalar.sh` /
-`desinstalar.sh` para `~/.local` (sin root).
+It generates `dist/EmbroideryCraft-<version>-linux-x86_64.tar.gz` with the
+binary, licences, documentation, icon, `.desktop` launcher and `instalar.sh` /
+`desinstalar.sh` for `~/.local` (no root).
 
-La CI de GitHub compila y prueba en Windows (`.github/workflows/windows.yml`) y
-en Ubuntu 22.04 (`.github/workflows/linux.yml`), publica ambos paquetes como
-artefactos y los adjunta a la release al etiquetar `v*`.
+GitHub CI builds and tests on Windows (`.github/workflows/windows.yml`) and on
+Ubuntu 22.04 (`.github/workflows/linux.yml`), publishes both packages as
+artifacts and attaches them to the release when tagging `v*`.
 
-Instalación por usuario (sin administrador):
+Per-user installation (no administrator):
 
-1. Extrae el ZIP completo.
-2. Abre `Instalar EmbroideryCraft.exe` con doble clic.
-3. El instalador compara la versión del paquete con la que ya tengas y ofrece
-   instalar, actualizar o reinstalar. Puedes elegir la carpeta y crear un
-   acceso directo en el escritorio.
-4. Al terminar puedes abrir EmbroideryCraft directamente desde la misma
-   ventana.
+1. Extract the whole ZIP.
+2. Double-click `Instalar EmbroideryCraft.exe`.
+3. The installer compares the package version with the one you already have and
+   offers to install, update or reinstall. You can choose the folder and create a
+   desktop shortcut.
+4. When it finishes you can open EmbroideryCraft directly from the same window.
 
-Copia los archivos a `%LOCALAPPDATA%\Programs\EmbroideryCraft`, crea el acceso
-del menú Inicio y registra la entrada de «Aplicaciones instaladas». Para
-automatizar desde el repositorio sigue disponible
-`.\scripts\instalar.ps1 -DesktopShortcut`.
+It copies the files to `%LOCALAPPDATA%\Programs\EmbroideryCraft`, creates the
+Start menu shortcut and registers the "Installed apps" entry. To automate from
+the repository, `.\scripts\instalar.ps1 -DesktopShortcut` is still available.
 
-Para desinstalar, usa **Configuración → Aplicaciones instaladas** o ejecuta
-`Desinstalar EmbroideryCraft.exe` desde la carpeta instalada. El desinstalador
-solo borra la instalación registrada: ejecutarlo desde una copia portable no
-elimina nada.
+To uninstall, use **Settings → Installed apps** (Configuración → Aplicaciones
+instaladas) or run `Desinstalar EmbroideryCraft.exe` from the installed folder.
+The uninstaller only removes the registered installation: running it from a
+portable copy deletes nothing.
 
-## Uso rápido
+## Quick start
 
-1. Al arrancar aparece la pantalla **Comienzo**. Pulsa **Nuevo diseño**.
-2. Elige una herramienta en la paleta izquierda; la barra de estado explica
-   cómo usarla.
-3. Haz clic en el lienzo para dibujar. `Enter`, doble clic o clic derecho
-   terminan la digitalización.
-4. `Archivo → Abrir…` carga un diseño y `Archivo → Guardar como…` lo exporta.
-5. `Ayuda → Cargar diseño de ejemplo` abre una flor de prueba.
-6. `Configuración → Hardware Setup` configura el envío a la máquina.
+1. On launch the **Start** screen appears. Click **New design** (Nuevo diseño).
+2. Pick a tool in the left palette; the status bar explains how to use it.
+3. Click on the canvas to draw. `Enter`, double-click or right-click finish the
+   digitizing.
+4. `Archivo → Abrir…` loads a design and `Archivo → Guardar como…` exports it.
+5. `Ayuda → Cargar diseño de ejemplo` opens a test flower.
+6. `Configuración → Hardware Setup` configures sending to the machine.
 
-Atajos principales: `Ctrl+Z` / `Ctrl+Y` (deshacer/rehacer), `Ctrl+X/C/V`
-(cortar/copiar/pegar), `Ctrl+A` (seleccionar todo), `Supr` (borrar), `Esc`
-(cancelar).
+Main shortcuts: `Ctrl+Z` / `Ctrl+Y` (undo/redo), `Ctrl+X/C/V`
+(cut/copy/paste), `Ctrl+A` (select all), `Del` (delete), `Esc` (cancel).
 
-## Estructura del proyecto
+## Project layout
 
 ```
 src/
-├── main.rs       # Aplicación, pantalla de inicio y editor
-├── design.rs     # Modelo de diseño y compilador de puntadas
-├── formats.rs    # Lectura/escritura de DST, EXP, PES/PEC, JEF, VP3, XXX, HUS, SEW, PCS, U01, SHV, JPX
-├── machine.rs    # Conexiones serie/TCP/carpeta/simulador
-├── platform.rs   # Abrir archivos/URL e imprimir según el sistema
-├── viewer.rs     # Lienzo, herramientas y Reforma
+├── main.rs       # Application, start screen and editor
+├── design.rs     # Design model and stitch compiler
+├── formats.rs    # Reading/writing DST, EXP, PES/PEC, JEF, VP3, XXX, HUS, SEW, PCS, U01, SHV, JPX
+├── machine.rs    # Serial/TCP/folder/simulator connections
+├── platform.rs   # Open files/URLs and print per system
+├── viewer.rs     # Canvas, tools and Reshape
 └── bin/
-    ├── instalador.rs    # Instalador y actualizador gráfico
-    ├── desinstalador.rs # Desinstalador gráfico
-    └── comun/           # Lógica Win32 compartida (registro, accesos, copia)
-build.rs          # Icono del .exe y metadatos de versión de Windows
+    ├── instalador.rs    # Graphical installer and updater
+    ├── desinstalador.rs # Graphical uninstaller
+    └── comun/           # Shared Win32 logic (registry, shortcuts, copy)
+build.rs          # .exe icon and Windows version metadata
 assets/
-├── brand/        # Iconos, logotipo y splash
-└── fonts/        # Fuentes TTF libres para Lettering
-docs/             # Notas de formatos, herramientas y máquinas
+├── brand/        # Icons, logo and splash
+└── fonts/        # Free TTF fonts for Lettering
+docs/             # Format, tool and machine notes
 ```
 
-## Estado del proyecto
+## Project status
 
-La versión actual es la **1.0.0**, funcional y cubre el flujo principal de
-digitalización, edición y exportación. Está en desarrollo activo:
+The current version is **1.0.0**, functional and covering the main digitizing,
+editing and exporting workflow. It is under active development:
 
-- Formato de proyecto propio para guardar objetos editables.
-- Protocolos específicos por fabricante (serie/TCP genéricos ya disponibles).
-- Lettering con trazos satén y más fuentes.
-- Firma Authenticode del ejecutable: falta un certificado OV/EV con clave en
-  token/HSM, timestamp RFC 3161 e integración de `signtool` en el empaquetado
-  (ver `HANDOFF.md` §3.22).
-- Paquete Linux: tar.gz con instalador por usuario; AppImage y .deb pendientes.
-- Versión para tablet Android/iOS: idea a futuro (ver `HANDOFF.md`, §3.23).
+- Native project format to save editable objects.
+- Manufacturer-specific protocols (generic serial/TCP are already available).
+- Lettering with satin strokes and more fonts.
+- Authenticode signing of the executable: an OV/EV certificate with the key in a
+  token/HSM, an RFC 3161 timestamp and `signtool` integration in the packaging
+  step are still missing.
+- Linux package: tar.gz with a per-user installer; AppImage and .deb pending.
+- Android/iOS tablet version: a future idea.
 
-## Contribuir
+## Contributing
 
-Las issues y pull requests son bienvenidas. Antes de enviar cambios:
+Issues and pull requests are welcome. Before sending changes:
 
 ```powershell
 cargo fmt
 cargo test --release
 ```
 
-Mantén actualizados `README.md` y `docs/manual/manual.md` si cambias el
-comportamiento visible. Todos los iconos de la interfaz y de las herramientas
-están integrados. La referencia de nombres y acciones está en
-[`docs/iconos.md`](docs/iconos.md).
+Keep `README.md`, `README.es.md`, `docs/manual/manual.md` and
+`docs/manual/manual.en.md` up to date if you change visible behaviour. All
+interface and tool icons are integrated. The reference of names and actions is
+in [`docs/iconos.md`](docs/iconos.md) (in Spanish).
 
-## Licencia
+## Licence
 
-EmbroideryCraft se distribuye bajo la **GNU General Public License v3.0 o
-posterior**. Consulta [`LICENSE`](LICENSE).
+EmbroideryCraft is distributed under the **GNU General Public License v3.0 or
+later**. See [`LICENSE`](LICENSE).
 
 Copyright (C) 2026 edubox.
 
-- Los avisos de las dependencias y de las fuentes incrustadas están en
+- Notices for dependencies and bundled fonts are in
   [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
-- La lista completa generada desde `Cargo.lock` está en
+- The full list generated from `Cargo.lock` is in
   [`THIRD-PARTY-LICENSES.yaml`](THIRD-PARTY-LICENSES.yaml).
 
-La GPL no concede derechos sobre el nombre ni el logotipo del proyecto.
+The GPL does not grant rights over the project name or logo.
 
-## Créditos
+## Credits
 
-Hecho con [Rust](https://www.rust-lang.org/), [egui](https://github.com/emilk/egui),
-[eframe](https://github.com/emilk/egui/tree/master/crates/eframe) y
-[wgpu](https://wgpu.rs/). Fuentes: Noto Sans/Serif (OFL), Ubuntu-Light (UFL),
-Hack y emoji-icon-font (MIT).
+Made with [Rust](https://www.rust-lang.org/), [egui](https://github.com/emilk/egui),
+[eframe](https://github.com/emilk/egui/tree/master/crates/eframe) and
+[wgpu](https://wgpu.rs/). Fonts: Noto Sans/Serif (OFL), Ubuntu-Light (UFL), Hack
+and emoji-icon-font (MIT).

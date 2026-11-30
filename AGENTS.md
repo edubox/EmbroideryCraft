@@ -3,7 +3,8 @@
 Instrucciones para agentes que trabajen en este repositorio. La fuente completa
 y autoritativa es **`HANDOFF.md` §0 «Reglas del proyecto»** (se conserva en
 local y está en `.gitignore`; no se publica). Para el repo público, la
-referencia es `README.md` y `docs/manual/manual.md`.
+referencia es `README.md` / `README.es.md` y `docs/manual/manual.md` /
+`manual.en.md`.
 
 ## Recordatorios que no se deben olvidar
 
@@ -21,9 +22,10 @@ referencia es `README.md` y `docs/manual/manual.md`.
 
 ## Versiones y releases
 
-- Subir versión: `Cargo.toml` + `Cargo.lock`, `README.md` («La versión actual»)
-  y el splash (`embroiderycraft-splash.svg` y `splash.png`; rótulo en 780×1688,
-  borde derecho x=671, línea base y=1648). La versión se muestra desde
+- Subir versión: `Cargo.toml` + `Cargo.lock`, `README.md` y `README.es.md`
+  («La versión actual»), `docs/manual/manual.md` / `manual.en.md` y el splash
+  (`embroiderycraft-splash.svg` y `splash.png`; rótulo en 780×1688, borde
+  derecho x=671, línea base y=1648). La versión se muestra desde
   `CARGO_PKG_VERSION`; no hay literales en el código.
 - **Las notas de release se escriben en `docs/notas/v<versión>.md` y se
   commitean antes de etiquetar.** Los workflows de Windows y Linux las publican
@@ -41,11 +43,13 @@ referencia es `README.md` y `docs/manual/manual.md`.
 
 ## Manual en PDF
 
-- `docs/manual/manual.md` se publica también como `docs/manual/manual.pdf`.
-  Cualquier cambio en el Markdown o en una captura de `docs/manual/img/` debe
-  ir acompañado del PDF regenerado en el mismo commit.
+- `docs/manual/manual.md` se publica también como `docs/manual/manual.pdf`, y
+  `docs/manual/manual.en.md` como `docs/manual/manual-en.pdf` (inglés).
+  Cualquier cambio en un Markdown o en una captura de `docs/manual/img/` debe
+  ir acompañado de los PDF regenerados en el mismo commit.
 - Regenerar: `.\scripts\manual-pdf.ps1` (solo si hay cambios) o con `-Force`
-  para forzar. Necesita Node.js 22+ en el `PATH` y Microsoft Edge o Chrome; el
-  conversor `scripts/manual-pdf.mjs` no usa dependencias de npm.
+  para forzar; `-Solo es|en` limita a un idioma. Necesita Node.js 22+ en el
+  `PATH` y Microsoft Edge o Chrome; el conversor `scripts/manual-pdf.mjs` no usa
+  dependencias de npm y recibe el idioma con `--lang`.
 - `scripts/empaquetar.ps1` llama al generador antes de copiar `docs\`, así que
-  el ZIP incluye `docs\manual\manual.pdf` junto al Markdown.
+  el ZIP incluye los dos PDF junto a sus Markdown.
