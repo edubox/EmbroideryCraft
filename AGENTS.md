@@ -53,9 +53,10 @@ referencia es `README.md` / `README.es.md` y `docs/manual/manual.md` /
   derecho x=671, línea base y=1648). La versión se muestra desde
   `CARGO_PKG_VERSION`; no hay literales en el código.
 - **Las notas de release se escriben en `docs/notas/v<versión>.md` y se
-  commitean antes de etiquetar.** Los workflows de Windows y Linux las publican
-  como cuerpo de la release (`body_path`); si falta el fichero, GitHub genera el
-  changelog automático.
+  commitean antes de etiquetar.** El fichero va en español e inglés (secciones
+  `## Español` y `## English`) porque es el cuerpo público de la release. Los
+  workflows de Windows y Linux las publican como cuerpo de la release
+  (`body_path`); si falta el fichero, GitHub genera el changelog automático.
 - **Nunca** componer el cuerpo de una release desde PowerShell con
   `Invoke-RestMethod`: una serialización accidental puede publicar rutas
   locales. Para leer el Markdown usa
