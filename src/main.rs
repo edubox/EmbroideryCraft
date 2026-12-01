@@ -12,6 +12,7 @@ mod emb;
 mod export;
 mod fonts;
 mod formats;
+mod i18n;
 mod machine;
 mod menus;
 mod photo;
@@ -25,6 +26,7 @@ mod vector;
 
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Layout, Pos2, Rect, Stroke, Vec2};
+use i18n::{t, tf};
 use viewer::{EditState, StubTool, Tool};
 use viewer::Viewer;
 
@@ -43,7 +45,7 @@ fn load_image_rgba(path: &std::path::Path) -> Result<image::RgbaImage, String> {
         let imagen = emb::preview(&bytes)?;
         return image::load_from_memory(&imagen)
             .map(|i| i.to_rgba8())
-            .map_err(|e| format!("la vista previa del .EMB no es una imagen válida: {e}"));
+            .map_err(|e| tf("la vista previa del .EMB no es una imagen válida: {}", &[&format!("{e:}")]));
     }
     image::open(path)
         .map(|i| i.to_rgba8())
@@ -214,11 +216,11 @@ enum QueueState {
 impl QueueState {
     fn label(self) -> &'static str {
         match self {
-            QueueState::Pending => "En cola",
-            QueueState::Sending => "Enviando",
-            QueueState::Done => "Hecho",
-            QueueState::Failed => "Error",
-            QueueState::Cancelled => "Cancelado",
+            QueueState::Pending => t("En cola"),
+            QueueState::Sending => t("Enviando"),
+            QueueState::Done => t("Hecho"),
+            QueueState::Failed => t("Error"),
+            QueueState::Cancelled => t("Cancelado"),
         }
     }
 }
@@ -367,7 +369,7 @@ impl Default for LetterDraft {
             pair_a: String::new(),
             pair_b: String::new(),
             pair_value: -0.4,
-            target: "objetos nuevos".into(),
+            target: t("objetos nuevos").into(),
         }
     }
 }
@@ -818,7 +820,7 @@ const TOOL_ICON_KEYS: &[&str] = &[
 
 /// Decodifica un PNG incrustado y lo sube como textura de egui.
 fn load_png_texture(ctx: &egui::Context, bytes: &[u8], name: &str) -> egui::TextureHandle {
-    let img = image::load_from_memory(bytes).expect("PNG de marca").to_rgba8();
+    let img = image::load_from_memory(bytes).expect(t("PNG de marca")).to_rgba8();
     let size = [img.width() as usize, img.height() as usize];
     ctx.load_texture(
         name,
@@ -1079,10 +1081,10 @@ impl App {
         match self.next_free_group() {
             Some(g) => {
                 self.set_tab_group(self.active_doc, Some(g));
-                self.message = format!("Pestaña «{name}» en el grupo {}", g + 1);
+                self.message = tf("Pestaña «{}» en el grupo {}", &[&format!("{name:}"), &format!("{:}", g + 1)]);
             }
             None => {
-                self.message = "No quedan grupos libres (máximo 5).".into();
+                self.message = t("No quedan grupos libres (máximo 5).").into();
             }
         }
     }
@@ -1092,8 +1094,8 @@ impl App {
         let name = self.tab_name(self.active_doc);
         self.set_tab_group(self.active_doc, group);
         self.message = match group {
-            Some(g) => format!("Pestaña «{name}» movida al grupo {}", g + 1),
-            None => format!("Pestaña «{name}» fuera de los grupos"),
+            Some(g) => tf("Pestaña «{}» movida al grupo {}", &[&format!("{name:}"), &format!("{:}", g + 1)]),
+            None => tf("Pestaña «{}» fuera de los grupos", &[&format!("{name:}")]),
         };
     }
 
@@ -1148,18 +1150,19 @@ impl App {
         self.docs.insert(insert, current);
         self.put_active_doc(next);
         self.active_doc = target;
-        self.message = format!("Documento activo: {}", self.doc_name);
+        self.message = tf("Documento activo: {}", &[&format!("{:}", self.doc_name)]);
     }
 
     /// Nombre para el siguiente documento en blanco.
     fn next_blank_name(&self) -> String {
+        let prefijo = format!("{} ", t("Diseño"));
         let n = self
             .docs
             .iter()
-            .filter(|d| d.name.starts_with("Diseño "))
+            .filter(|d| d.name.starts_with(&prefijo))
             .count()
-            + usize::from(self.doc_name.starts_with("Diseño "));
-        format!("Diseño {}", n + 1)
+            + usize::from(self.doc_name.starts_with(&prefijo));
+        tf("Diseño {}", &[&format!("{:}", n + 1)])
     }
 
     /// Añade un documento al final de la tira de pestañas y lo activa.
@@ -1188,18 +1191,18 @@ impl App {
             self.edit.pending.clear();
             self.edit.clipboard.clear();
             self.viewer.prev_view = None;
-            self.message = "Documento nuevo".into();
+            self.message = t("Documento nuevo").into();
             return;
         }
         let name = self.next_blank_name();
         self.add_document(Document::blank(name.clone()));
-        self.message = format!("Nuevo documento: {name}");
+        self.message = tf("Nuevo documento: {}", &[&format!("{name:}")]);
     }
 
     /// Documento activo en blanco (al cerrar la única pestaña).
     fn reset_active_blank(&mut self) {
         let name = if self.docs.is_empty() {
-            "Diseño 1".to_string()
+            t("Diseño 1").to_string()
         } else {
             self.next_blank_name()
         };
@@ -1224,12 +1227,12 @@ impl App {
             if tab < self.active_doc {
                 self.active_doc -= 1;
             }
-            self.message = "Documento cerrado".into();
+            self.message = t("Documento cerrado").into();
             return;
         }
         if total == 1 {
             self.reset_active_blank();
-            self.message = "Documento nuevo".into();
+            self.message = t("Documento nuevo").into();
             return;
         }
         let old = self.active_doc;
@@ -1239,14 +1242,14 @@ impl App {
         let next = self.docs.remove(src);
         self.put_active_doc(next);
         self.active_doc = if target > old { target - 1 } else { target };
-        self.message = format!("Documento cerrado. Activo: {}", self.doc_name);
+        self.message = tf("Documento cerrado. Activo: {}", &[&format!("{:}", self.doc_name)]);
     }
 
     fn close_all_docs(&mut self) {
         self.docs.clear();
         self.active_doc = 0;
         self.reset_active_blank();
-        self.message = "Todos los documentos cerrados".into();
+        self.message = t("Todos los documentos cerrados").into();
     }
 
     /// Cierra una pestaña pidiendo confirmación solo si hay cambios.
@@ -1298,7 +1301,7 @@ impl App {
             self.edit.stitch_drag = None;
             self.edit.stitch_rev = 0;
             self.message =
-                "Diseño regenerado: se descartaron los ajustes manuales de puntadas".into();
+                t("Diseño regenerado: se descartaron los ajustes manuales de puntadas").into();
         }
     }
 
@@ -1373,7 +1376,7 @@ impl App {
     /// última puntada). `extra` lleva (dx, dy, salto). Devuelve si cambió algo.
     fn push_end_stitches(&mut self, extra: &[(f32, f32, bool)]) -> bool {
         let Some(last) = self.design.as_ref().and_then(|d| d.stitches.last()) else {
-            self.message = "El diseño no tiene puntadas".into();
+            self.message = t("El diseño no tiene puntadas").into();
             return false;
         };
         let (bx, by, color) = (last.x, last.y, last.color);
@@ -1401,7 +1404,7 @@ impl App {
     /// Ajusta el gráfico de referencia al área del diseño (o al bastidor).
     fn fit_bitmap_to_design(&mut self) {
         if self.viewer.bitmap.is_none() {
-            self.message = "No hay gráfico de referencia".into();
+            self.message = t("No hay gráfico de referencia").into();
             return;
         }
         let mut lo = (f32::MAX, f32::MAX);
@@ -1433,7 +1436,7 @@ impl App {
         };
         bm.size_mm = (w.max(1.0), h.max(1.0));
         bm.center = (cx, cy);
-        self.message = format!("Gráfico ajustado al diseño ({w:.0} × {h:.0} mm)");
+        self.message = tf("Gráfico ajustado al diseño ({} × {} mm)", &[&format!("{w:.0}"), &format!("{h:.0}")]);
     }
 
     /// Traza el gráfico de referencia actual, o abre el diálogo si no hay uno.
@@ -1445,7 +1448,7 @@ impl App {
             }
             None if self.viewer.bitmap.is_some() => {
                 self.message =
-                    "El gráfico no guarda su ruta original; vuelve a importarlo".into();
+                    t("El gráfico no guarda su ruta original; vuelve a importarlo").into();
             }
             None => self.auto_digitize_dialog(),
         }
@@ -1535,7 +1538,7 @@ impl App {
             edit: EditState::default(),
             docs: Vec::new(),
             active_doc: 0,
-            doc_name: "Diseño 1".into(),
+            doc_name: t("Diseño 1").into(),
             doc_path: None,
             saved_undo_len: 0,
             saved_stitch_rev: 0,
@@ -1543,12 +1546,12 @@ impl App {
             pending_close_all: false,
             lettering_text: String::new(),
             monogram_text: "A".into(),
-            team_names: "ANA\nLUIS\nMARTA".into(),
+            team_names: t("ANA\nLUIS\nMARTA").into(),
             right_tab: 0,
             right_open: true,
             toolbar_groups: vec![
                 ToolbarGroup {
-                    name: "Digitalizar".into(),
+                    name: t("Digitalizar").into(),
                     toolbar1: true,
                     toolbar2: true,
                     toolbox: true,
@@ -1559,7 +1562,7 @@ impl App {
                     builtin: true,
                 },
                 ToolbarGroup {
-                    name: "Editar".into(),
+                    name: t("Editar").into(),
                     toolbar1: true,
                     toolbar2: true,
                     toolbox: true,
@@ -1570,7 +1573,7 @@ impl App {
                     builtin: true,
                 },
                 ToolbarGroup {
-                    name: "Lettering".into(),
+                    name: t("Lettering").into(),
                     toolbar1: true,
                     toolbar2: true,
                     toolbox: true,
@@ -1581,7 +1584,7 @@ impl App {
                     builtin: true,
                 },
                 ToolbarGroup {
-                    name: "Todo".into(),
+                    name: t("Todo").into(),
                     toolbar1: true,
                     toolbar2: true,
                     toolbox: true,
@@ -1640,7 +1643,7 @@ impl App {
             show_letters: false,
             letter_draft: LetterDraft::default(),
             show_text_fill: false,
-            text_fill_text: "TEXTO".into(),
+            text_fill_text: t("TEXTO").into(),
             text_fill_size: 7.0,
             text_fill_width: 80.0,
             text_fill_step: 1.35,
@@ -1659,7 +1662,7 @@ impl App {
     show_split: false,
     split_hoop: (100.0, 100.0),
     split_overlap: 10.0,
-    split_pattern: "{nombre}_F{fila}C{col}".into(),
+    split_pattern: default_split_pattern(),
     split_pieces: Vec::new(),
     split_cells: None,
     show_function: false,
@@ -1669,7 +1672,7 @@ impl App {
     show_calibration: false,
     calib_ppmm: 96.0 / 25.4,
     show_scanner: false,
-    scanner_name: "Escáner TWAIN".into(),
+    scanner_name: t("Escáner TWAIN").into(),
     scanner_dpi: 300,
     scanner_source: 0,
     show_windows: false,
@@ -1677,7 +1680,7 @@ impl App {
     batch_inputs: Vec::new(),
     batch_output: None,
     batch_format: "dst".into(),
-    batch_pattern: "{nombre}_{nn}".into(),
+    batch_pattern: default_batch_pattern(),
     batch_split: false,
     batch_hoop: (100.0, 100.0),
     batch_overlap: 10.0,
@@ -1711,7 +1714,7 @@ impl App {
             send_job: None,
             send_queue: SendQueue::default(),
             queue_running: false,
-            new_name: "Tajima #1".into(),
+            new_name: t("Tajima #1").into(),
             new_kind: 0,
             new_port: machine::list_serial_ports().first().cloned().unwrap_or_default(),
             new_baud: 1, // 38400
@@ -1746,7 +1749,7 @@ impl App {
     fn open_design_path(&mut self, path: &std::path::Path) {
         if let Some(tab) = self.find_doc_by_path(path) {
             self.switch_doc(tab);
-            self.message = format!("Ya estaba abierto: {}", self.doc_name);
+            self.message = tf("Ya estaba abierto: {}", &[&format!("{:}", self.doc_name)]);
             return;
         }
         let ext = path
@@ -1754,7 +1757,7 @@ impl App {
             .map(|e| e.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
         if ext == "emb" {
-            self.message = "Un .EMB no guarda puntadas: usa Archivo → Importar gráfico o Digitalización automática para cargar su vista previa, o expórtalo como DST desde el programa que lo creó.".into();
+            self.message = t("Un .EMB no guarda puntadas: usa Archivo → Importar gráfico o Digitalización automática para cargar su vista previa, o expórtalo como DST desde el programa que lo creó.").into();
             return;
         }
         let stem = path
@@ -1783,14 +1786,14 @@ impl App {
                         group: None,
                     };
                     self.add_document(doc);
-                    self.message = format!("Diseño cargado: {name}");
+                    self.message = tf("Diseño cargado: {}", &[&format!("{name:}")]);
                 }
                 Err(e) => {
-                    self.message = format!("Error al abrir: {e}");
+                    self.message = tf("Error al abrir: {}", &[&format!("{e:}")]);
                 }
             },
             Err(e) => {
-                self.message = format!("No se pudo leer el archivo: {e}");
+                self.message = tf("No se pudo leer el archivo: {}", &[&format!("{e:}")]);
             }
         }
     }
@@ -1799,10 +1802,10 @@ impl App {
     /// los ajustes de trazado (incluido el recorte de fondo).
     fn auto_digitize_dialog(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Imágenes (PNG, JPG, WebP)", &["png", "jpg", "jpeg", "webp"])
-            .add_filter(".EMB (vista previa)", &["emb"])
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Digitalización automática")
+            .add_filter(t("Imágenes (PNG, JPG, WebP)"), &["png", "jpg", "jpeg", "webp"])
+            .add_filter(t(".EMB (vista previa)"), &["emb"])
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Digitalización automática"))
             .pick_file()
         else {
             return;
@@ -1816,13 +1819,13 @@ impl App {
         let img = match load_image_rgba(&path) {
             Ok(i) => i,
             Err(e) => {
-                self.message = format!("No se pudo leer la imagen: {e}");
+                self.message = tf("No se pudo leer la imagen: {}", &[&format!("{e:}")]);
                 return;
             }
         };
         let (w, h) = img.dimensions();
         if w == 0 || h == 0 {
-            self.message = "La imagen está vacía".into();
+            self.message = t("La imagen está vacía").into();
             return;
         }
         // Miniatura de como máximo 420 px de lado para no cargar texturas enormes.
@@ -1855,20 +1858,16 @@ impl App {
             rev: 0,
         });
         self.message = if name.to_ascii_lowercase().ends_with(".emb") {
-            format!(
-                "Vista previa del .EMB cargada: {name}. Un .EMB no guarda puntadas; revisa el trazado y pulsa «Trazar como rellenos»."
-            )
+            tf("Vista previa del .EMB cargada: {}. Un .EMB no guarda puntadas; revisa el trazado y pulsa «Trazar como rellenos».", &[&format!("{name:}")])
         } else {
-            format!(
-                "Imagen cargada: {name}. Revisa la vista previa y pulsa «Trazar como rellenos»."
-            )
+            tf("Imagen cargada: {}. Revisa la vista previa y pulsa «Trazar como rellenos».", &[&format!("{name:}")])
         };
     }
 
     /// Vectoriza la última imagen elegida con los ajustes actuales.
     fn trace_auto_path(&mut self) {
         let Some(path) = self.auto_path.clone() else {
-            self.message = "Elige primero una imagen para trazar".into();
+            self.message = t("Elige primero una imagen para trazar").into();
             return;
         };
         // Se reutiliza la imagen ya cargada; si no está en memoria, se lee.
@@ -1890,7 +1889,7 @@ impl App {
                     }
                 }
                 Err(e) => {
-                    self.message = format!("No se pudo leer la imagen: {e}");
+                    self.message = tf("No se pudo leer la imagen: {}", &[&format!("{e:}")]);
                     return;
                 }
             },
@@ -1898,7 +1897,7 @@ impl App {
         let shapes = autodigitize::trace_rgba_with(&rgba, &self.edit.auto_opts);
         if shapes.is_empty() {
             self.message =
-                "La imagen no tiene formas detectables (prueba a quitar el fondo o ajusta el umbral)"
+                t("La imagen no tiene formas detectables (prueba a quitar el fondo o ajusta el umbral)")
                     .into();
             return;
         }
@@ -1938,18 +1937,15 @@ impl App {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        self.message = format!(
-            "Diseño inteligente: {} forma(s) trazadas desde {name}",
-            shapes.len()
-        );
+        self.message = tf("Diseño inteligente: {} forma(s) trazadas desde {}", &[&format!("{:}", shapes.len()), &format!("{name:}")]);
     }
 
     /// Foto-bordado: pide una fotografía y abre sus ajustes de retrato.
     fn photo_dialog(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Fotografías (PNG, JPG, WebP)", &["png", "jpg", "jpeg", "webp"])
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Foto-bordado")
+            .add_filter(t("Fotografías (PNG, JPG, WebP)"), &["png", "jpg", "jpeg", "webp"])
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Foto-bordado"))
             .pick_file()
         else {
             return;
@@ -1963,13 +1959,13 @@ impl App {
         let img = match image::open(&path) {
             Ok(i) => i.to_rgba8(),
             Err(e) => {
-                self.message = format!("No se pudo leer la foto: {e}");
+                self.message = tf("No se pudo leer la foto: {}", &[&format!("{e:}")]);
                 return;
             }
         };
         let (w, h) = img.dimensions();
         if w == 0 || h == 0 {
-            self.message = "La foto está vacía".into();
+            self.message = t("La foto está vacía").into();
             return;
         }
         let (pw, ph) = if w.max(h) > 420 {
@@ -2001,39 +1997,34 @@ impl App {
             clicks: Vec::new(),
             rev: 0,
         });
-        self.message = format!(
-            "Foto cargada: {name}. Ajusta los colores y la densidad; la vista previa \
-             no crea puntadas hasta pulsar «Bordar la foto»."
-        );
+        self.message = tf("Foto cargada: {}. Ajusta los colores y la densidad; la vista previa \
+             no crea puntadas hasta pulsar «Bordar la foto».", &[&format!("{name:}")]);
     }
 
     /// Analiza la foto sin crear objetos: cuenta las formas que saldrían.
     fn analyze_photo(&mut self) {
         let Some(p) = self.photo_preview.as_ref() else {
-            self.message = "Elige primero una foto".into();
+            self.message = t("Elige primero una foto").into();
             return;
         };
         let shapes = photo::digitize(&p.rgba, &self.photo_opts);
         self.photo_shapes = shapes.len();
         if shapes.is_empty() {
-            self.message = "La foto no tiene zonas bordables (prueba más colores o bandas)".into();
+            self.message = t("La foto no tiene zonas bordables (prueba más colores o bandas)").into();
         } else {
-            self.message = format!(
-                "Foto analizada: {} forma(s). Las zonas oscuras se cosen más densas.",
-                shapes.len()
-            );
+            self.message = tf("Foto analizada: {} forma(s). Las zonas oscuras se cosen más densas.", &[&format!("{:}", shapes.len())]);
         }
     }
 
     /// Crea los rellenos del foto-bordado en el documento activo.
     fn apply_photo(&mut self) {
         let Some(p) = self.photo_preview.as_ref() else {
-            self.message = "Elige primero una foto".into();
+            self.message = t("Elige primero una foto").into();
             return;
         };
         let shapes = photo::digitize(&p.rgba, &self.photo_opts);
         if shapes.is_empty() {
-            self.message = "La foto no tiene zonas bordables".into();
+            self.message = t("La foto no tiene zonas bordables").into();
             return;
         }
         if self.design.is_none() {
@@ -2065,21 +2056,16 @@ impl App {
         self.recompile();
         self.screen = Screen::Editor;
         self.show_photo = false;
-        self.message = format!(
-            "Foto-bordado: {} relleno(s) con densidad variable ({:.2}–{:.2} mm)",
-            shapes.len(),
-            self.photo_opts.dark_spacing,
-            self.photo_opts.light_spacing
-        );
+        self.message = tf("Foto-bordado: {} relleno(s) con densidad variable ({}–{} mm)", &[&format!("{:}", shapes.len()), &format!("{:.2}", self.photo_opts.dark_spacing), &format!("{:.2}", self.photo_opts.light_spacing)]);
     }
 
     /// Importa una imagen como referencia (capa de bitmap) bajo el diseño.
     fn import_graphic_dialog(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Imágenes (PNG, JPG, WebP)", &["png", "jpg", "jpeg", "webp"])
-            .add_filter(".EMB (vista previa)", &["emb"])
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Importar gráfico")
+            .add_filter(t("Imágenes (PNG, JPG, WebP)"), &["png", "jpg", "jpeg", "webp"])
+            .add_filter(t(".EMB (vista previa)"), &["emb"])
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Importar gráfico"))
             .pick_file()
         else {
             return;
@@ -2095,13 +2081,13 @@ impl App {
         let img = match load_image_rgba(path) {
             Ok(i) => i,
             Err(e) => {
-                self.message = format!("No se pudo leer el gráfico: {e}");
+                self.message = tf("No se pudo leer el gráfico: {}", &[&format!("{e:}")]);
                 return;
             }
         };
         let (w, h) = img.dimensions();
         if w == 0 || h == 0 {
-            self.message = "El gráfico está vacío".into();
+            self.message = t("El gráfico está vacío").into();
             return;
         }
         let image = egui::ColorImage::from_rgba_unmultiplied(
@@ -2141,13 +2127,9 @@ impl App {
         );
         self.screen = Screen::Editor;
         self.message = if es_emb {
-            format!(
-                "Vista previa del .EMB importada: {name} ({target_w:.0} × {target_h:.0} mm). Un .EMB no guarda puntadas: traza encima o expórtalo como DST desde el programa que lo creó."
-            )
+            tf("Vista previa del .EMB importada: {} ({} × {} mm). Un .EMB no guarda puntadas: traza encima o expórtalo como DST desde el programa que lo creó.", &[&format!("{name:}"), &format!("{target_w:.0}"), &format!("{target_h:.0}")])
         } else {
-            format!(
-                "Gráfico importado: {name} ({target_w:.0} × {target_h:.0} mm). Ajusta opacidad en Gráficos."
-            )
+            tf("Gráfico importado: {} ({} × {} mm). Ajusta opacidad en Gráficos.", &[&format!("{name:}"), &format!("{target_w:.0}"), &format!("{target_h:.0}")])
         };
     }
 
@@ -2155,9 +2137,9 @@ impl App {
     /// bordado editables.
     fn import_vector_dialog(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Gráficos vectoriales (SVG, EPS, AI)", &["svg", "eps", "ai", "ps"])
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Importar gráfico vectorial")
+            .add_filter(t("Gráficos vectoriales (SVG, EPS, AI)"), &["svg", "eps", "ai", "ps"])
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Importar gráfico vectorial"))
             .pick_file()
         else {
             return;
@@ -2169,12 +2151,12 @@ impl App {
         let shapes = match vector::load(path) {
             Ok(s) => s,
             Err(e) => {
-                self.message = format!("No se pudo importar el vector: {e}");
+                self.message = tf("No se pudo importar el vector: {}", &[&format!("{e:}")]);
                 return;
             }
         };
         if shapes.is_empty() {
-            self.message = "El vector no contiene formas importables".into();
+            self.message = t("El vector no contiene formas importables").into();
             return;
         }
         if self.design.is_none() {
@@ -2220,10 +2202,8 @@ impl App {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        self.message = format!(
-            "Vector importado: {name} — {fills} relleno(s) y {runs} trazo(s). \
-             Revisa colores y puntadas en Propiedades."
-        );
+        self.message = tf("Vector importado: {} — {} relleno(s) y {} trazo(s). \
+             Revisa colores y puntadas en Propiedades.", &[&format!("{name:}"), &format!("{fills:}"), &format!("{runs:}")]);
     }
 
     /// Calcula la rejilla y las piezas de la ventana «Dividir en varios bastidores».
@@ -2233,22 +2213,16 @@ impl App {
                 self.split_cells = Some(cells);
                 self.split_pieces = pieces;
                 let notes: usize = self.split_pieces.iter().map(|p| p.notes.len()).sum();
-                self.message = format!(
-                    "División: {} pieza(s) en {} columna(s) × {} fila(s){}",
-                    self.split_pieces.len(),
-                    cells.cols,
-                    cells.rows,
-                    if notes > 0 {
-                        format!(" · {notes} aviso(s)")
+                self.message = tf("División: {} pieza(s) en {} columna(s) × {} fila(s){}", &[&format!("{:}", self.split_pieces.len()), &format!("{:}", cells.cols), &format!("{:}", cells.rows), &format!("{:}", if notes > 0 {
+                        format!(" · {}", tf("{} aviso(s)", &[&format!("{notes:}")]))
                     } else {
                         String::new()
-                    }
-                );
+                    })]);
             }
             None => {
                 self.split_cells = None;
                 self.split_pieces.clear();
-                self.message = "No hay objetos que dividir".into();
+                self.message = t("No hay objetos que dividir").into();
             }
         }
     }
@@ -2263,7 +2237,7 @@ impl App {
             return;
         }
         let base = if self.doc_name.is_empty() {
-            "diseño".to_string()
+            t("diseño").to_string()
         } else {
             self.doc_name.clone()
         };
@@ -2292,7 +2266,7 @@ impl App {
             n += 1;
         }
         self.show_split = false;
-        self.message = format!("{n} pestaña(s) creadas, agrupadas en el grupo 1");
+        self.message = tf("{} pestaña(s) creadas, agrupadas en el grupo 1", &[&format!("{n:}")]);
     }
 
     /// Exporta cada pieza al formato de salida actual.
@@ -2308,7 +2282,7 @@ impl App {
         };
         let format = self.output_format.trim_start_matches('.').to_ascii_lowercase();
         let base = if self.doc_name.is_empty() {
-            "diseño".to_string()
+            t("diseño").to_string()
         } else {
             self.doc_name.clone()
         };
@@ -2329,16 +2303,16 @@ impl App {
             }
         }
         self.message = if errors.is_empty() {
-            format!("{ok} pieza(s) exportadas a .{format}")
+            tf("{} pieza(s) exportadas a .{}", &[&format!("{ok:}"), &format!("{format:}")])
         } else {
-            format!("{ok} exportadas; {} error(es): {}", errors.len(), errors[0])
+            tf("{} exportadas; {} error(es): {}", &[&format!("{ok:}"), &format!("{:}", errors.len()), &format!("{:}", errors[0])])
         };
     }
 
     /// Arranca la conversión por lotes en un hilo aparte.
     fn start_batch(&mut self) {
         let Some(output) = self.batch_output.clone() else {
-            self.message = "Elige una carpeta de salida para el lote".into();
+            self.message = t("Elige una carpeta de salida para el lote").into();
             return;
         };
         if self.batch_inputs.is_empty() {
@@ -2361,7 +2335,7 @@ impl App {
         self.batch_total = self.batch_inputs.len();
         self.batch_log.clear();
         self.batch_log
-            .push(format!("Convirtiendo {} archivo(s)…", self.batch_inputs.len()));
+            .push(tf("Convirtiendo {} archivo(s)…", &[&format!("{:}", self.batch_inputs.len())]));
     }
 
     /// Recoge el progreso de la conversión por lotes.
@@ -2383,18 +2357,15 @@ impl App {
                 batch::BatchMsg::Finished { ok, errors, outputs } => {
                     finished = true;
                     self.batch_running = false;
-                    self.batch_log.push(format!("Terminado: {ok} archivo(s)"));
+                    self.batch_log.push(tf("Terminado: {} archivo(s)", &[&format!("{ok:}")]));
                     if let Some(dir) = outputs.first().and_then(|p| p.parent()) {
                         self.batch_log
-                            .push(format!("Carpeta: {}", dir.display()));
+                            .push(tf("Carpeta: {}", &[&format!("{:}", dir.display())]));
                     }
                     for e in &errors {
-                        self.batch_log.push(format!("Error: {e}"));
+                        self.batch_log.push(tf("Error: {}", &[&format!("{e:}")]));
                     }
-                    self.message = format!(
-                        "Conversión por lotes: {ok} archivo(s), {} error(es)",
-                        errors.len()
-                    );
+                    self.message = tf("Conversión por lotes: {} archivo(s), {} error(es)", &[&format!("{ok:}"), &format!("{:}", errors.len())]);
                 }
             }
         }
@@ -2406,11 +2377,11 @@ impl App {
     fn open_file_dialog(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
             .add_filter(
-                "Formatos de bordado (dst, exp, pes, pec, jef, vp3, xxx, hus, sew, pcs, u01, shv)",
+                t("Formatos de bordado (dst, exp, pes, pec, jef, vp3, xxx, hus, sew, pcs, u01, shv)"),
                 &["dst", "exp", "pes", "pec", "jef", "vp3", "xxx", "hus", "sew", "pcs", "u01", "shv", "jpx"],
             )
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Abrir diseño")
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Abrir diseño"))
             .pick_file()
         {
             self.open_design_path(&path);
@@ -2436,7 +2407,7 @@ impl App {
             .map(|e| e.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_else(|| self.output_format.clone());
         let Some(design) = &self.design else {
-            self.message = "No hay diseño que guardar".into();
+            self.message = t("No hay diseño que guardar").into();
             return false;
         };
         match formats::write_any(design, &ext) {
@@ -2444,11 +2415,11 @@ impl App {
                 Ok(_) => {
                     self.saved_undo_len = self.edit.undo.len();
                     self.saved_stitch_rev = self.edit.stitch_rev;
-                    self.message = format!("Guardado: {}", path.display());
+                    self.message = tf("Guardado: {}", &[&format!("{:}", path.display())]);
                     true
                 }
                 Err(e) => {
-                    self.message = format!("No se pudo guardar: {e}");
+                    self.message = tf("No se pudo guardar: {}", &[&format!("{e:}")]);
                     false
                 }
             },
@@ -2461,21 +2432,21 @@ impl App {
 
     fn save_file_dialog(&mut self) -> bool {
         let Some(design) = &self.design else {
-            self.message = "No hay diseño que guardar".into();
+            self.message = t("No hay diseño que guardar").into();
             return false;
         };
         let default = format!("{}.{}", self.doc_name.replace(' ', "_"), self.output_format);
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("DST (Tajima)", &["dst"])
-            .add_filter("EXP (Melco)", &["exp"])
-            .add_filter("PES (Brother)", &["pes"])
-            .add_filter("JEF (Janome)", &["jef"])
-            .add_filter("VP3 (Pfaff)", &["vp3"])
-            .add_filter("XXX (Singer)", &["xxx"])
-            .add_filter("SEW (Janome)", &["sew"])
-            .add_filter("PCS (Pfaff)", &["pcs", "pcq", "pcd"])
-            .add_filter("U01 (Barudan)", &["u01"])
-            .set_title("Guardar diseño como")
+            .add_filter(t("DST (Tajima)"), &["dst"])
+            .add_filter(t("EXP (Melco)"), &["exp"])
+            .add_filter(t("PES (Brother)"), &["pes"])
+            .add_filter(t("JEF (Janome)"), &["jef"])
+            .add_filter(t("VP3 (Pfaff)"), &["vp3"])
+            .add_filter(t("XXX (Singer)"), &["xxx"])
+            .add_filter(t("SEW (Janome)"), &["sew"])
+            .add_filter(t("PCS (Pfaff)"), &["pcs", "pcq", "pcd"])
+            .add_filter(t("U01 (Barudan)"), &["u01"])
+            .set_title(t("Guardar diseño como"))
             .set_file_name(&default)
             .save_file()
         else {
@@ -2497,11 +2468,11 @@ impl App {
                     self.doc_path = Some(path.clone());
                     self.saved_undo_len = self.edit.undo.len();
                     self.saved_stitch_rev = self.edit.stitch_rev;
-                    self.message = format!("Guardado: {}", path.display());
+                    self.message = tf("Guardado: {}", &[&format!("{:}", path.display())]);
                     true
                 }
                 Err(e) => {
-                    self.message = format!("No se pudo guardar: {e}");
+                    self.message = tf("No se pudo guardar: {}", &[&format!("{e:}")]);
                     false
                 }
             },
@@ -2559,18 +2530,18 @@ impl App {
             self.recompile();
         }
         if self.design.is_none() {
-            self.message = "No hay diseño que guardar como plantilla".into();
+            self.message = t("No hay diseño que guardar como plantilla").into();
             return;
         }
         let dir = match Self::plantillas_dir() {
             Some(d) => d,
             None => {
-                self.message = "No hay carpeta de usuario para plantillas".into();
+                self.message = t("No hay carpeta de usuario para plantillas").into();
                 return;
             }
         };
         if let Err(e) = std::fs::create_dir_all(&dir) {
-            self.message = format!("No se pudo crear {}: {e}", dir.display());
+            self.message = tf("No se pudo crear {}: {}", &[&format!("{:}", dir.display()), &format!("{e:}")]);
             return;
         }
         let limpio: String = self
@@ -2580,23 +2551,23 @@ impl App {
             .collect();
         let default = format!("{kind}-{limpio}.dst");
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Plantilla DST", &["dst"])
+            .add_filter(t("Plantilla DST"), &["dst"])
             .set_directory(&dir)
             .set_file_name(&default)
-            .set_title("Guardar como plantilla")
+            .set_title(t("Guardar como plantilla"))
             .save_file()
         else {
             return;
         };
         let bytes = match self.design.as_ref() {
             Some(d) => formats::write_any(d, "dst"),
-            None => Err("No hay diseño".into()),
+            None => Err(t("No hay diseño").into()),
         };
         match bytes.and_then(|b| {
-            std::fs::write(&path, &b).map_err(|e| format!("No se pudo escribir: {e}"))
+            std::fs::write(&path, &b).map_err(|e| tf("No se pudo escribir: {}", &[&format!("{e:}")]))
         }) {
             Ok(_) => {
-                self.message = format!("Plantilla guardada: {}", path.display());
+                self.message = tf("Plantilla guardada: {}", &[&format!("{:}", path.display())]);
             }
             Err(e) => self.message = e,
         }
@@ -2605,9 +2576,9 @@ impl App {
     /// Photo Flash: elige una foto, la analiza y crea los rellenos de una vez.
     fn photo_flash(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Fotografías (PNG, JPG, WebP)", &["png", "jpg", "jpeg", "webp"])
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Photo Flash")
+            .add_filter(t("Fotografías (PNG, JPG, WebP)"), &["png", "jpg", "jpeg", "webp"])
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Photo Flash"))
             .pick_file()
         else {
             return;
@@ -2624,9 +2595,9 @@ impl App {
     /// Escanear gráfico: abre un archivo de imagen escaneada como referencia.
     fn scan_graphic_dialog(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Imágenes escaneadas (PNG, JPG, WebP, TIFF)", &["png", "jpg", "jpeg", "webp", "tif", "tiff"])
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Escanear gráfico")
+            .add_filter(t("Imágenes escaneadas (PNG, JPG, WebP, TIFF)"), &["png", "jpg", "jpeg", "webp", "tif", "tiff"])
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Escanear gráfico"))
             .pick_file()
         else {
             return;
@@ -2653,19 +2624,19 @@ impl App {
     /// Guarda una captura PNG del diseño (Archivo → Capturar bitmap).
     fn export_png_dialog(&mut self) {
         let Some(design) = &self.design else {
-            self.message = "No hay diseño que exportar".into();
+            self.message = t("No hay diseño que exportar").into();
             return;
         };
         let cw = self.active_colorway();
         let default = format!("{}.png", self.design_name());
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("PNG", &["png"])
-            .set_title("Capturar diseño como bitmap")
+            .add_filter(t("PNG"), &["png"])
+            .set_title(t("Capturar diseño como bitmap"))
             .set_file_name(&default)
             .save_file()
         {
             self.message = match export::write_png(design, cw.as_deref(), &path, 8.0) {
-                Ok(_) => format!("Bitmap guardado: {}", path.display()),
+                Ok(_) => tf("Bitmap guardado: {}", &[&format!("{:}", path.display())]),
                 Err(e) => e,
             };
         }
@@ -2674,19 +2645,19 @@ impl App {
     /// Guarda el diseño como SVG vectorial (Archivo → Exportar como vector).
     fn export_svg_dialog(&mut self) {
         let Some(design) = &self.design else {
-            self.message = "No hay diseño que exportar".into();
+            self.message = t("No hay diseño que exportar").into();
             return;
         };
         let cw = self.active_colorway();
         let default = format!("{}.svg", self.design_name());
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("SVG", &["svg"])
-            .set_title("Exportar diseño como vector")
+            .add_filter(t("SVG"), &["svg"])
+            .set_title(t("Exportar diseño como vector"))
             .set_file_name(&default)
             .save_file()
         {
             self.message = match export::write_svg(design, cw.as_deref(), &path) {
-                Ok(_) => format!("Vector guardado: {}", path.display()),
+                Ok(_) => tf("Vector guardado: {}", &[&format!("{:}", path.display())]),
                 Err(e) => e,
             };
         }
@@ -2703,20 +2674,11 @@ impl App {
                 let mut fp = o.fringe.clone();
                 fp.clamp();
                 let filas = if fp.rows == 1 {
-                    "1 fila".to_string()
+                    t("1 fila").to_string()
                 } else {
-                    format!("{} filas cada {:.1} mm", fp.rows, fp.row_spacing)
+                    tf("{} filas cada {} mm", &[&format!("{:}", fp.rows), &format!("{:.1}", fp.row_spacing)])
                 };
-                format!(
-                    "{} — largo {:.1} mm, densidad {:.2} mm, {}, anclaje {:.1} mm × {} pasada(s). {}",
-                    fp.production_note(o.color, i),
-                    fp.length,
-                    fp.density,
-                    filas,
-                    fp.anchor_stitch,
-                    fp.anchor_passes,
-                    fp.style.hint()
-                )
+                tf("{} — largo {} mm, densidad {} mm, {}, anclaje {} mm × {} pasada(s). {}", &[&format!("{:}", fp.production_note(o.color, i)), &format!("{:.1}", fp.length), &format!("{:.2}", fp.density), &format!("{:}", filas), &format!("{:.1}", fp.anchor_stitch), &format!("{:}", fp.anchor_passes), &format!("{:}", fp.style.hint())])
             })
             .collect()
     }
@@ -2726,55 +2688,50 @@ impl App {
     fn save_production_sheet_dialog(&mut self) {
         let notas = self.fringe_notes();
         if notas.is_empty() {
-            self.message = "No hay objetos Flecos en el diseño".into();
+            self.message = t("No hay objetos Flecos en el diseño").into();
             return;
         }
         let default = format!("{}-produccion.txt", self.design_name());
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Texto", &["txt"])
-            .set_title("Guardar hoja de producción")
+            .add_filter(t("Texto"), &["txt"])
+            .set_title(t("Guardar hoja de producción"))
             .set_file_name(&default)
             .save_file()
         else {
             return;
         };
         let mut txt = String::new();
-        txt.push_str("EmbroideryCraft — hoja de producción\n");
-        txt.push_str(&format!("Diseño: {}\n", self.design_name()));
+        txt.push_str(t("EmbroideryCraft — hoja de producción\n"));
+        txt.push_str(&tf("Diseño: {}\n", &[&format!("{:}", self.design_name())]));
         if let Some(d) = &self.design {
-            txt.push_str(&format!(
-                "Puntadas: {} | Tamaño: {:.1} × {:.1} mm\n",
-                d.stats.stitch_count,
-                d.stats.width_mm(),
-                d.stats.height_mm()
-            ));
+            txt.push_str(&tf("Puntadas: {} | Tamaño: {} × {} mm\n", &[&format!("{:}", d.stats.stitch_count), &format!("{:.1}", d.stats.width_mm()), &format!("{:.1}", d.stats.height_mm())]));
         }
-        txt.push_str("\nInstrucciones de flecos (faux chenille)\n");
+        txt.push_str(t("\nInstrucciones de flecos (faux chenille)\n"));
         txt.push_str("----------------------------------------\n");
         for n in &notas {
             txt.push_str(n);
             txt.push_str("\n\n");
         }
         txt.push_str(
-            "Consejo general: los objetos Flecos se cosen primero. Usar hilo soluble\n\
+            t("Consejo general: los objetos Flecos se cosen primero. Usar hilo soluble\n\
              en agua en la bobina facilita retirar el hilo de bobina sin deshacer el\n\
              anclaje. Cortar SIEMPRE por detrás, nunca por delante, para no dañar el\n\
-             satén ni el anclaje.\n",
+             satén ni el anclaje.\n"),
         );
         self.message = match std::fs::write(&path, txt) {
-            Ok(_) => format!("Hoja de producción guardada: {}", path.display()),
-            Err(e) => format!("No se pudo guardar la hoja: {e}"),
+            Ok(_) => tf("Hoja de producción guardada: {}", &[&format!("{:}", path.display())]),
+            Err(e) => tf("No se pudo guardar la hoja: {}", &[&format!("{e:}")]),
         };
     }
 
     /// Genera PNG + SVG + DST en una carpeta (Archivo → Generar salidas).
     fn generate_outputs_dialog(&mut self) {
         let Some(design) = &self.design else {
-            self.message = "No hay diseño del que generar salidas".into();
+            self.message = t("No hay diseño del que generar salidas").into();
             return;
         };
         let Some(dir) = rfd::FileDialog::new()
-            .set_title("Carpeta para las salidas")
+            .set_title(t("Carpeta para las salidas"))
             .pick_folder()
         else {
             return;
@@ -2794,15 +2751,15 @@ impl App {
         match formats::write_any(design, "dst") {
             Ok(bytes) => {
                 if let Err(e) = std::fs::write(&dst, bytes) {
-                    errs.push(format!("DST: {e}"));
+                    errs.push(tf("DST: {}", &[&format!("{e:}")]));
                 }
             }
             Err(e) => errs.push(e),
         }
         self.message = if errs.is_empty() {
-            format!("Salidas generadas en {}", dir.display())
+            tf("Salidas generadas en {}", &[&format!("{:}", dir.display())])
         } else {
-            format!("Salidas con errores: {}", errs.join(" · "))
+            tf("Salidas con errores: {}", &[&format!("{:}", errs.join(" · "))])
         };
     }
 
@@ -2812,15 +2769,15 @@ impl App {
     /// elija en la máquina el que mejor conserve los colores.
     fn export_caydo_dialog(&mut self) {
         let Some(design) = self.design.clone() else {
-            self.message = "No hay diseño que exportar".into();
+            self.message = t("No hay diseño que exportar").into();
             return;
         };
         if design.stitches.is_empty() {
-            self.message = "El diseño no tiene puntadas".into();
+            self.message = t("El diseño no tiene puntadas").into();
             return;
         }
         let Some(dir) = rfd::FileDialog::new()
-            .set_title("Raíz del USB de la Caydo")
+            .set_title(t("Raíz del USB de la Caydo"))
             .pick_folder()
         else {
             return;
@@ -2842,24 +2799,16 @@ impl App {
         }
         let (w, h) = (design.stats.width_mm(), design.stats.height_mm());
         let mut msg = if errs.is_empty() {
-            format!(
-                "Caydo: {} en {} ({w:.1}×{h:.1} mm). USB en FAT32 y archivos en la raíz.",
-                written.join(", "),
-                dir.display()
-            )
+            tf("Caydo: {} en {} ({}×{} mm). USB en FAT32 y archivos en la raíz.", &[&format!("{:}", written.join(", ")), &format!("{:}", dir.display()), &format!("{w:.1}"), &format!("{h:.1}")])
         } else {
-            format!("Caydo: no se pudo escribir {}", errs.join(" · "))
+            tf("Caydo: no se pudo escribir {}", &[&format!("{:}", errs.join(" · "))])
         };
         if !caydo::fits_rotated(&design, caydo::HOOPS[1]) {
-            msg.push_str(&format!(
-                " Aviso: el diseño supera el campo de {}.",
-                caydo::HOOPS[1].name
-            ));
+            msg.push(' ');
+            msg.push_str(&tf("Aviso: el diseño supera el campo de {}.", &[&format!("{:}", caydo::HOOPS[1].name)]));
         } else if !caydo::fits_rotated(&design, caydo::HOOPS[0]) {
-            msg.push_str(&format!(
-                " Cabe en el campo de {}, no en el de {}.",
-                caydo::HOOPS[1].name, caydo::HOOPS[0].name
-            ));
+            msg.push(' ');
+            msg.push_str(&tf("Cabe en el campo de {}, no en el de {}.", &[&format!("{:}", caydo::HOOPS[1].name), &format!("{:}", caydo::HOOPS[0].name)]));
         }
         self.message = msg;
     }
@@ -2867,7 +2816,7 @@ impl App {
     /// Imprime el diseño en la impresora predeterminada (Paint en Windows, `lp` en Linux/macOS).
     fn print_design(&mut self) {
         let Some(design) = &self.design else {
-            self.message = "No hay diseño que imprimir".into();
+            self.message = t("No hay diseño que imprimir").into();
             return;
         };
         let cw = self.active_colorway();
@@ -2894,11 +2843,11 @@ impl App {
     /// Codifica el diseño y lo añade a la cola de la conexión `idx`.
     fn enqueue_current(&mut self, idx: usize) -> bool {
         let Some(design) = &self.design else {
-            self.send_msg = "No hay diseño que enviar".into();
+            self.send_msg = t("No hay diseño que enviar").into();
             return false;
         };
         let Some(conn) = self.machines.get(idx).cloned() else {
-            self.send_msg = "Configura una conexión en Hardware Setup".into();
+            self.send_msg = t("Configura una conexión en Hardware Setup").into();
             return false;
         };
         let ext = if conn.format.is_empty() {
@@ -2909,13 +2858,13 @@ impl App {
         let bytes = match formats::write_any(design, &ext) {
             Ok(b) => b,
             Err(e) => {
-                self.send_msg = format!("Error: {e}");
+                self.send_msg = tf("Error: {}", &[&format!("{e:}")]);
                 return false;
             }
         };
         let target = format!("{} ({})", conn.name, conn.kind.detail());
         let name = if design.name.is_empty() {
-            "Diseño".to_string()
+            t("Diseño").to_string()
         } else {
             design.name.clone()
         };
@@ -2926,7 +2875,7 @@ impl App {
             name.clone(),
             bytes,
         );
-        self.send_msg = format!("Añadido a la cola (#{id}): {name} -> {target}");
+        self.send_msg = tf("Añadido a la cola (#{}): {} -> {}", &[&format!("{id:}"), &format!("{name:}"), &format!("{target:}")]);
         self.message = self.send_msg.clone();
         true
     }
@@ -2935,15 +2884,15 @@ impl App {
     /// cancelación. Los eventos llegan por canal y se procesan en `poll_send`.
     fn start_send(&mut self, idx: usize) {
         if self.send_job.is_some() {
-            self.send_msg = "Ya hay un envío en curso".into();
+            self.send_msg = t("Ya hay un envío en curso").into();
             return;
         }
         let Some(design) = &self.design else {
-            self.send_msg = "No hay diseño que enviar".into();
+            self.send_msg = t("No hay diseño que enviar").into();
             return;
         };
         let Some(conn) = self.machines.get(idx).cloned() else {
-            self.send_msg = "Configura una conexión en Hardware Setup".into();
+            self.send_msg = t("Configura una conexión en Hardware Setup").into();
             return;
         };
         let ext = if conn.format.is_empty() {
@@ -2954,12 +2903,12 @@ impl App {
         let bytes = match formats::write_any(design, &ext) {
             Ok(b) => b,
             Err(e) => {
-                self.send_msg = format!("Error: {e}");
+                self.send_msg = tf("Error: {}", &[&format!("{e:}")]);
                 return;
             }
         };
         let name = if design.name.is_empty() {
-            "Diseño".to_string()
+            t("Diseño").to_string()
         } else {
             design.name.clone()
         };
@@ -2976,11 +2925,11 @@ impl App {
         queue_id: Option<usize>,
     ) -> bool {
         if self.send_job.is_some() {
-            self.send_msg = "Ya hay un envío en curso".into();
+            self.send_msg = t("Ya hay un envío en curso").into();
             return false;
         }
         let Some(conn) = self.machines.get(idx).cloned() else {
-            self.send_msg = "Configura una conexión en Hardware Setup".into();
+            self.send_msg = t("Configura una conexión en Hardware Setup").into();
             return false;
         };
         let target = format!("{} ({})", conn.name, conn.kind.detail());
@@ -3006,7 +2955,7 @@ impl App {
             machine: idx,
             cancelled: false,
         });
-        self.send_msg = format!("Enviando a {target}…");
+        self.send_msg = tf("Enviando a {}…", &[&format!("{target:}")]);
         self.message = self.send_msg.clone();
         true
     }
@@ -3014,7 +2963,7 @@ impl App {
     /// Procesa la cola: arranca el primer pendiente si no hay envío activo.
     fn start_queue(&mut self) {
         if self.send_queue.pending() == 0 {
-            self.send_msg = "La cola está vacía".into();
+            self.send_msg = t("La cola está vacía").into();
             return;
         }
         self.queue_running = true;
@@ -3030,7 +2979,7 @@ impl App {
         loop {
             let Some(id) = self.send_queue.next_pending() else {
                 self.queue_running = false;
-                self.send_msg = "Cola de envío terminada".into();
+                self.send_msg = t("Cola de envío terminada").into();
                 self.message = self.send_msg.clone();
                 return;
             };
@@ -3039,7 +2988,7 @@ impl App {
             };
             if item.machine >= self.machines.len() {
                 self.send_queue.set_state(id, QueueState::Failed);
-                self.send_msg = format!("«{}»: la conexión ya no existe", item.design);
+                self.send_msg = tf("«{}»: la conexión ya no existe", &[&format!("{:}", item.design)]);
                 continue;
             }
             self.send_queue.set_state(id, QueueState::Sending);
@@ -3082,8 +3031,8 @@ impl App {
                 .unwrap_or((None, false));
             let ok = res.is_ok();
             self.send_msg = match res {
-                Ok(msg) => format!("Enviado: {msg}"),
-                Err(e) => format!("Error: {e}"),
+                Ok(msg) => tf("Enviado: {}", &[&format!("{msg:}")]),
+                Err(e) => tf("Error: {}", &[&format!("{e:}")]),
             };
             self.message = self.send_msg.clone();
             self.send_job = None;
@@ -3107,7 +3056,7 @@ impl App {
         }
         if disconnected {
             let queue_id = self.send_job.as_ref().and_then(|j| j.queue_id);
-            self.send_msg = "El envío se interrumpió".into();
+            self.send_msg = t("El envío se interrumpió").into();
             self.message = self.send_msg.clone();
             self.send_job = None;
             if let Some(id) = queue_id {
@@ -3179,7 +3128,7 @@ impl App {
             let target = if idxs.len() == 1 {
                 format!("«{}»", o.text.replace('\n', " "))
             } else {
-                format!("{} textos", idxs.len())
+                tf("{} textos", &[&format!("{:}", idxs.len())])
             };
             self.letter_draft = LetterDraft {
                 font: o.font,
@@ -3215,7 +3164,7 @@ impl App {
     fn apply_letter_draft(&mut self) {
         let idxs = self.lettering_selection();
         if idxs.is_empty() {
-            self.message = "Selecciona al menos un texto para aplicar los ajustes".into();
+            self.message = t("Selecciona al menos un texto para aplicar los ajustes").into();
             return;
         }
         let d = self.letter_draft.clone();
@@ -3234,7 +3183,7 @@ impl App {
             }
         }
         self.recompile();
-        self.message = format!("Letras refinadas aplicadas a {} texto(s)", idxs.len());
+        self.message = tf("Letras refinadas aplicadas a {} texto(s)", &[&format!("{:}", idxs.len())]);
     }
 
     /// Guarda el borrador como valores por defecto para textos nuevos.
@@ -3250,7 +3199,7 @@ impl App {
         self.edit.new_effect = d.effect;
         self.edit.new_effect_amount = d.amount;
         self.edit.new_kerning = d.kerning;
-        self.message = format!("Valores de letra para objetos nuevos ({pares} pares de kerning)");
+        self.message = tf("Valores de letra para objetos nuevos ({} pares de kerning)", &[&format!("{pares:}")]);
     }
 
     /// Aplica o quita lentejuelas simuladas en los objetos seleccionados.
@@ -3269,7 +3218,7 @@ impl App {
             })
             .collect();
         if idxs.is_empty() {
-            self.message = "Selecciona al menos una forma para las lentejuelas".into();
+            self.message = t("Selecciona al menos una forma para las lentejuelas").into();
             return;
         }
         self.edit.snapshot();
@@ -3297,9 +3246,9 @@ impl App {
         }
         self.recompile();
         self.message = if on {
-            format!("Lentejuelas aplicadas a {n} forma(s) (simuladas con anillos)")
+            tf("Lentejuelas aplicadas a {} forma(s) (simuladas con anillos)", &[&format!("{n:}")])
         } else {
-            format!("Lentejuelas quitadas de {n} objeto(s)")
+            tf("Lentejuelas quitadas de {} objeto(s)", &[&format!("{n:}")])
         };
     }
 
@@ -3318,10 +3267,7 @@ impl App {
         }
         if !any {
             self.edit.new_sequin_flip = !self.edit.new_sequin_flip;
-            self.message = format!(
-                "Orientación alterna para lentejuelas nuevas: {}",
-                if self.edit.new_sequin_flip { "sí" } else { "no" }
-            );
+            self.message = tf("Orientación alterna para lentejuelas nuevas: {}", &[&format!("{:}", if self.edit.new_sequin_flip { t("sí") } else { t("no") })]);
             return;
         }
         self.edit.snapshot();
@@ -3335,7 +3281,7 @@ impl App {
             }
         }
         self.recompile();
-        self.message = format!("Orientación de lentejuelas volteada en {n} objeto(s)");
+        self.message = tf("Orientación de lentejuelas volteada en {} objeto(s)", &[&format!("{n:}")]);
     }
 
     /// Ajusta el bastidor a la caja del diseño (con 10 mm de margen).
@@ -3345,14 +3291,14 @@ impl App {
             .as_ref()
             .map(|d| (d.stats.min_x, d.stats.min_y, d.stats.max_x, d.stats.max_y))
         else {
-            self.message = "No hay diseño: bastidor sin cambios".into();
+            self.message = t("No hay diseño: bastidor sin cambios").into();
             return;
         };
         let w = ((max_x - min_x).abs() + 20.0).max(60.0).ceil();
         let h = ((max_y - min_y).abs() + 20.0).max(60.0).ceil();
         self.viewer.hoop = (w, h);
         self.viewer.fit_hoop();
-        self.message = format!("Bastidor ajustado a {w:.0} × {h:.0} mm");
+        self.message = tf("Bastidor ajustado a {} × {} mm", &[&format!("{w:.0}"), &format!("{h:.0}")]);
     }
 
     /// Aplica un estilo a los objetos seleccionados.
@@ -3365,7 +3311,7 @@ impl App {
             .filter(|&i| self.edit.objects.get(i).map(|o| !o.locked).unwrap_or(false))
             .collect();
         if idxs.is_empty() {
-            self.message = "Selecciona al menos un objeto".into();
+            self.message = t("Selecciona al menos un objeto").into();
             return;
         }
         self.edit.snapshot();
@@ -3375,7 +3321,7 @@ impl App {
             }
         }
         self.recompile();
-        self.message = "Estilo aplicado a la selección".into();
+        self.message = t("Estilo aplicado a la selección").into();
     }
 }
 
@@ -3516,10 +3462,10 @@ fn home_recent(app: &App) -> Vec<HomeRecent> {
                 .unwrap_or_else(|| e.name.clone());
             let subtitle = match e.stats {
                 Some((n, w, h)) => {
-                    format!("{} puntadas · {:.0} × {:.0} mm", thousands(n), w, h)
+                    tf("{} puntadas · {} × {} mm", &[&format!("{:}", thousands(n)), &format!("{:.0}", w), &format!("{:.0}", h)])
                 }
                 None if e.size > 0 => format!("{:.1} KB", e.size as f32 / 1024.0),
-                None => "Diseño de bordado".to_string(),
+                None => t("Diseño de bordado").to_string(),
             };
             HomeRecent {
                 path: e.path.clone(),
@@ -3771,7 +3717,7 @@ fn home_content(ui: &mut egui::Ui, app: &mut App, w: f32, screen_bottom: f32) ->
         p.text(
             Pos2::new(word.min.x + 6.0, word.max.y + 6.0),
             Align2::LEFT_TOP,
-            "El bordado Open Source",
+            t("El bordado Open Source"),
             FontId::proportional(20.0),
             cream_alpha(230),
         );
@@ -3789,7 +3735,7 @@ fn home_content(ui: &mut egui::Ui, app: &mut App, w: f32, screen_bottom: f32) ->
         p.text(
             Pos2::new(brand_row.center().x, word.max.y + 6.0),
             Align2::CENTER_TOP,
-            "El bordado Open Source",
+            t("El bordado Open Source"),
             FontId::proportional(20.0),
             cream_alpha(230),
         );
@@ -3839,7 +3785,7 @@ fn home_content(ui: &mut egui::Ui, app: &mut App, w: f32, screen_bottom: f32) ->
     );
     let label_font = FontId::proportional(24.0);
     let label_w = p
-        .layout_no_wrap("Nuevo diseño".into(), label_font, Color32::WHITE)
+        .layout_no_wrap(t("Nuevo diseño").into(), label_font, Color32::WHITE)
         .size()
         .x;
     let group_w = 26.0 + 14.0 + label_w;
@@ -3862,7 +3808,7 @@ fn home_content(ui: &mut egui::Ui, app: &mut App, w: f32, screen_bottom: f32) ->
         &p,
         Pos2::new(start + 40.0, button.center().y),
         Align2::LEFT_CENTER,
-        "Nuevo diseño",
+        t("Nuevo diseño"),
         24.0,
         Color32::WHITE,
     );
@@ -3895,11 +3841,11 @@ fn home_content(ui: &mut egui::Ui, app: &mut App, w: f32, screen_bottom: f32) ->
         &p,
         Pos2::new(inner_l, panel.min.y + 22.0),
         Align2::LEFT_TOP,
-        "Abiertos recientemente",
+        t("Abiertos recientemente"),
         20.0,
         HOME_CREAM,
     );
-    let link_text = "Abrir otro diseño…";
+    let link_text = t("Abrir otro diseño…");
     let link_font = FontId::proportional(14.0);
     let link_w = p
         .layout_no_wrap(link_text.into(), link_font.clone(), HOME_GREEN)
@@ -4038,14 +3984,14 @@ fn home_content(ui: &mut egui::Ui, app: &mut App, w: f32, screen_bottom: f32) ->
         p.text(
             Pos2::new(panel.center().x, panel.min.y + 54.0),
             Align2::CENTER_TOP,
-            "Aún no hay diseños recientes",
+            t("Aún no hay diseños recientes"),
             FontId::proportional(15.0),
             HOME_MUTED,
         );
         p.text(
             Pos2::new(panel.center().x, panel.min.y + 78.0),
             Align2::CENTER_TOP,
-            "Crea un diseño nuevo o abre un archivo guardado.",
+            t("Crea un diseño nuevo o abre un archivo guardado."),
             FontId::proportional(13.0),
             cream_alpha(150),
         );
@@ -4055,7 +4001,7 @@ fn home_content(ui: &mut egui::Ui, app: &mut App, w: f32, screen_bottom: f32) ->
     let footer_gap = (screen_bottom - 28.0 - 40.0 - ui.cursor().top()).max(32.0);
     ui.add_space(footer_gap);
     let (footer, _) = ui.allocate_exact_size(Vec2::new(w, 40.0), egui::Sense::hover());
-    let github_text = "Ver el proyecto en GitHub";
+    let github_text = t("Ver el proyecto en GitHub");
     let github_font = FontId::proportional(14.0);
     let github_text_w = p
         .layout_no_wrap(github_text.into(), github_font.clone(), HOME_CREAM)
@@ -4283,7 +4229,7 @@ fn font_combo(ui: &mut egui::Ui, id: &str, width: f32, sel: &mut usize) -> bool 
                 .unwrap_or_default();
             ui.add(
                 egui::TextEdit::singleline(&mut filter)
-                    .hint_text("Buscar fuente…")
+                    .hint_text(t("Buscar fuente…").to_string())
                     .desired_width(width.max(160.0)),
             );
             ui.data_mut(|d| d.insert_temp(filter_id, filter.clone()));
@@ -4634,6 +4580,23 @@ fn props_heading(ui: &mut egui::Ui, title: &str) {
     ui.add_space(1.0);
 }
 
+/// Separador vertical de altura fija para cintas horizontales.
+/// `ui.separator()` dentro de un layout horizontal toma toda la altura
+/// disponible y estira el panel que lo contiene.
+fn vsep(ui: &mut egui::Ui) {
+    let alto = 18.0;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(7.0, alto), egui::Sense::hover());
+    let x = rect.center().x;
+    let c = ui.visuals().widgets.noninteractive.bg_stroke.color;
+    ui.painter().line_segment(
+        [
+            egui::pos2(x, rect.center().y - alto * 0.45),
+            egui::pos2(x, rect.center().y + alto * 0.45),
+        ],
+        egui::Stroke::new(1.0_f32, c),
+    );
+}
+
 /// Marco de una barra de herramientas "flexible": crece en vertical cuando
 /// los controles ya no caben a lo ancho y bajan a una nueva fila.
 fn bar_frame(app: &App) -> egui::Frame {
@@ -4702,7 +4665,7 @@ fn panel_header(ui: &mut egui::Ui, app: &App, title: &str) -> bool {
                 app,
                 "panel-close",
                 Vec2::new(18.0, 18.0),
-                "Cerrar panel (deja los iconos)",
+                t("Cerrar panel (deja los iconos)"),
                 true,
             ) {
                 close = true;
@@ -5117,9 +5080,9 @@ fn pattern_row(
             clicked = Some(i);
         }
         resp.on_hover_text(if outline {
-            design::OUTLINE_PATTERN_NAMES[i]
+            t(design::OUTLINE_PATTERN_NAMES[i])
         } else {
-            design::FILL_PATTERN_NAMES[i]
+            t(design::FILL_PATTERN_NAMES[i])
         });
     }
     ui.separator();
@@ -5377,25 +5340,24 @@ fn text_ribbon(ui: &mut egui::Ui, app: &mut App) -> bool {
     let mut do_fill = false;
     let mut changed = false;
 
-    ui.strong("Texto:");
+    ui.strong( t("Texto:") );
     if ui
-        .selectable_label(editing, "Curva")
-        .on_hover_text(
-            "Nodos y tiradores Bézier en el lienzo · doble clic en un tramo añade nodo · clic derecho borra",
+        .selectable_label(editing, t("Curva"))
+        .on_hover_text( t("Nodos y tiradores Bézier en el lienzo · doble clic en un tramo añade nodo · clic derecho borra") ,
         )
         .clicked()
     {
         do_curve = true;
     }
     if ui
-        .add_enabled(can_straight, egui::Button::new("Enderezar"))
-        .on_hover_text("Quita curva, envolvente, onda y arco")
+        .add_enabled(can_straight, egui::Button::new( t("Enderezar") ))
+        .on_hover_text( t("Quita curva, envolvente, onda y arco") )
         .clicked()
     {
         do_straight = true;
     }
-    ui.separator();
-    ui.label("Onda:");
+    vsep(ui);
+    ui.label( t("Onda:") );
     let r = ui.add(
         egui::DragValue::new(&mut wave)
             .speed(0.2)
@@ -5418,7 +5380,7 @@ fn text_ribbon(ui: &mut egui::Ui, app: &mut App) -> bool {
         }
         changed |= r.changed();
     }
-    ui.label("Arco:");
+    ui.label( t("Arco:") );
     let r = ui.add(
         egui::DragValue::new(&mut arch)
             .speed(0.2)
@@ -5429,7 +5391,7 @@ fn text_ribbon(ui: &mut egui::Ui, app: &mut App) -> bool {
         app.edit.snapshot();
     }
     changed |= r.changed();
-    if ui.button("Rellenar...").clicked() {
+    if ui.button( t("Rellenar...") ).clicked() {
         do_fill = true;
     }
 
@@ -5441,7 +5403,7 @@ fn text_ribbon(ui: &mut egui::Ui, app: &mut App) -> bool {
             if let Some(o) = app.edit.objects.get_mut(i) {
                 if o.make_text_curve() {
                     app.message =
-                        "Curva de texto: arrastra nodos y tiradores; doble clic añade nodo".into();
+                        t("Curva de texto: arrastra nodos y tiradores; doble clic añade nodo").into();
                 }
             }
             app.recompile();
@@ -5454,10 +5416,10 @@ fn text_ribbon(ui: &mut egui::Ui, app: &mut App) -> bool {
             o.straighten_text();
         }
         app.recompile();
-        app.message = "Texto enderezado".into();
+        app.message = t("Texto enderezado").into();
     } else if do_fill {
         app.text_fill_text = if text.trim().is_empty() {
-            "TEXTO".into()
+            t("TEXTO").into()
         } else {
             text
         };
@@ -5471,7 +5433,7 @@ fn text_ribbon(ui: &mut egui::Ui, app: &mut App) -> bool {
             o.text_arch = arch;
         }
         app.recompile();
-        app.message = "Texto: onda y arco actualizados".into();
+        app.message = t("Texto: onda y arco actualizados").into();
     }
     true
 }
@@ -5504,63 +5466,60 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let icons = [
-                    ("tb-new", "Nuevo"),
-                    ("tb-open", "Abrir"),
-                    ("tb-save", "Guardar"),
-                    ("tb-print", "Imprimir"),
-                    ("tb-cut", "Cortar"),
-                    ("tb-copy", "Copiar"),
-                    ("tb-paste", "Pegar"),
-                    ("tb-undo", "Deshacer"),
-                    ("tb-redo", "Rehacer"),
-                    ("tb-units", "Unidades"),
-                    ("tb-send", "Enviar a máquina"),
+                    ("tb-new", t("Nuevo")),
+                    ("tb-open", t("Abrir")),
+                    ("tb-save", t("Guardar")),
+                    ("tb-print", t("Imprimir")),
+                    ("tb-cut", t("Cortar")),
+                    ("tb-copy", t("Copiar")),
+                    ("tb-paste", t("Pegar")),
+                    ("tb-undo", t("Deshacer")),
+                    ("tb-redo", t("Rehacer")),
+                    ("tb-units", t("Unidades")),
+                    ("tb-send", t("Enviar a máquina")),
                 ];
                 for (key, tip) in icons {
-                    let enabled = match tip {
-                        "Deshacer" => !app.edit.undo.is_empty(),
-                        "Rehacer" => !app.edit.redo.is_empty(),
-                        "Cortar" | "Copiar" => !app.edit.selected.is_empty(),
-                        "Pegar" => !app.edit.clipboard.is_empty(),
+                    let enabled = match key {
+                        "tb-undo" => !app.edit.undo.is_empty(),
+                        "tb-redo" => !app.edit.redo.is_empty(),
+                        "tb-cut" | "tb-copy" => !app.edit.selected.is_empty(),
+                        "tb-paste" => !app.edit.clipboard.is_empty(),
                         _ => true,
                     };
                     if icon_button(ui, app, key, Vec2::new(30.0, 26.0), tip, enabled) {
-                        match tip {
-                            "Nuevo" => app.new_document(),
-                            "Enviar a máquina" => app.show_send = true,
-                            "Imprimir" => app.show_print_preview = true,
-                            "Unidades" => {
+                        match key {
+                            "tb-new" => app.new_document(),
+                            "tb-send" => app.show_send = true,
+                            "tb-print" => app.show_print_preview = true,
+                            "tb-units" => {
                                 app.viewer.units = match app.viewer.units {
                                     viewer::Units::Metric => viewer::Units::Imperial,
                                     viewer::Units::Imperial => viewer::Units::Metric,
                                 };
-                                app.message = format!(
-                                    "Unidades: {}",
-                                    app.viewer.units.name()
-                                );
+                                app.message = tf("Unidades: {}", &[&format!("{:}", app.viewer.units.name())]);
                             }
-                            "Abrir" => app.open_file_dialog(),
-                            "Guardar" => {
+                            "tb-open" => app.open_file_dialog(),
+                            "tb-save" => {
                                 app.save_document();
                             }
-                            "Cortar" => {
+                            "tb-cut" => {
                                 app.edit.copy_selection();
                                 if app.edit.delete_selection() {
                                     app.recompile();
                                 }
                             }
-                            "Copiar" => app.edit.copy_selection(),
-                            "Pegar" => {
+                            "tb-copy" => app.edit.copy_selection(),
+                            "tb-paste" => {
                                 if app.edit.paste() {
                                     app.recompile();
                                 }
                             }
-                            "Deshacer" => {
+                            "tb-undo" => {
                                 if app.edit.undo() {
                                     app.recompile();
                                 }
                             }
-                            "Rehacer" => {
+                            "tb-redo" => {
                                 if app.edit.redo() {
                                     app.recompile();
                                 }
@@ -5570,58 +5529,58 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     }
                 }
                 let sel = !app.edit.selected.is_empty();
-                ui.separator();
-                if icon_button(ui, app, "tb-rotate-left", Vec2::new(30.0, 26.0), "Rotar −90°", sel) {
+                vsep(ui);
+                if icon_button(ui, app, "tb-rotate-left", Vec2::new(30.0, 26.0), t("Rotar −90°"), sel) {
                     transform_selected(&mut app.edit, Xf::RotNeg90);
                     app.recompile();
                 }
-                if icon_button(ui, app, "tb-rotate-right", Vec2::new(30.0, 26.0), "Rotar +90°", sel) {
+                if icon_button(ui, app, "tb-rotate-right", Vec2::new(30.0, 26.0), t("Rotar +90°"), sel) {
                     transform_selected(&mut app.edit, Xf::Rot90);
                     app.recompile();
                 }
-                if icon_button(ui, app, "tb-skew-left", Vec2::new(30.0, 26.0), "Inclinar −15°", sel) {
+                if icon_button(ui, app, "tb-skew-left", Vec2::new(30.0, 26.0), t("Inclinar −15°"), sel) {
                     transform_selected(&mut app.edit, Xf::Skew(-15.0));
                     app.recompile();
                 }
-                if icon_button(ui, app, "tb-skew-right", Vec2::new(30.0, 26.0), "Inclinar +15°", sel) {
+                if icon_button(ui, app, "tb-skew-right", Vec2::new(30.0, 26.0), t("Inclinar +15°"), sel) {
                     transform_selected(&mut app.edit, Xf::Skew(15.0));
                     app.recompile();
                 }
                 ui.add_enabled_ui(sel, |ui| {
-                    if glyph_icon_button(ui, Glyph::MirrorH, false, "Espejo horizontal") {
+                    if glyph_icon_button(ui, Glyph::MirrorH, false, t("Espejo horizontal")) {
                         transform_selected(&mut app.edit, Xf::MirrorH);
                         app.recompile();
                     }
-                    if glyph_icon_button(ui, Glyph::MirrorV, false, "Espejo vertical") {
+                    if glyph_icon_button(ui, Glyph::MirrorV, false, t("Espejo vertical")) {
                         transform_selected(&mut app.edit, Xf::MirrorV);
                         app.recompile();
                     }
-                    if glyph_icon_button(ui, Glyph::Duplicate, false, "Duplicar selección") {
+                    if glyph_icon_button(ui, Glyph::Duplicate, false, t("Duplicar selección")) {
                         if app.edit.duplicate_selection() {
                             app.recompile();
-                            app.message = "Selección duplicada".into();
+                            app.message = t("Selección duplicada").into();
                         }
                     }
-                    if glyph_icon_button(ui, Glyph::Lock, false, "Bloquear selección") {
+                    if glyph_icon_button(ui, Glyph::Lock, false, t("Bloquear selección")) {
                         menus::lock_selected(app);
                     }
                 });
-                ui.separator();
-                if glyph_icon_button(ui, Glyph::ZoomOut, false, "Alejar") {
+                vsep(ui);
+                if glyph_icon_button(ui, Glyph::ZoomOut, false, t("Alejar")) {
                     app.viewer.zoom_out();
                 }
-                if glyph_icon_button(ui, Glyph::ZoomIn, false, "Acercar") {
+                if glyph_icon_button(ui, Glyph::ZoomIn, false, t("Acercar")) {
                     app.viewer.zoom_in();
                 }
-                if glyph_icon_button(ui, Glyph::Fit, false, "Ajustar el bastidor a la vista") {
+                if glyph_icon_button(ui, Glyph::Fit, false, t("Ajustar el bastidor a la vista")) {
                     app.viewer.fit_hoop();
                 }
-                ui.separator();
+                vsep(ui);
                 for (glyph, on, tip) in [
-                    (Glyph::Grid, app.viewer.show_grid, "Cuadrícula"),
-                    (Glyph::Rulers, app.viewer.show_rulers, "Reglas y guías"),
-                    (Glyph::Stitches, app.viewer.show_stitches, "Puntadas"),
-                    (Glyph::TrueView, app.viewer.trueview, "TrueView (hilo)"),
+                    (Glyph::Grid, app.viewer.show_grid, t("Cuadrícula")),
+                    (Glyph::Rulers, app.viewer.show_rulers, t("Reglas y guías")),
+                    (Glyph::Stitches, app.viewer.show_stitches, t("Puntadas")),
+                    (Glyph::TrueView, app.viewer.trueview, t("TrueView (hilo)")),
                 ] {
                     if glyph_icon_button(ui, glyph, on, tip) {
                         match glyph {
@@ -5631,38 +5590,38 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             Glyph::TrueView => app.viewer.trueview = !app.viewer.trueview,
                             _ => {}
                         }
-                        app.message = format!("{tip}: {}", if on { "oculto" } else { "visible" });
+                        app.message = tf("{}: {}", &[&format!("{tip:}"), &format!("{:}", if on { "oculto" } else { "visible" })]);
                     }
                 }
-                ui.separator();
+                vsep(ui);
                 for (key, tool, tip) in [
-                    ("tool-select", Tool::Select, "Seleccionar"),
-                    ("tool-reforma", Tool::Reforma, "Reforma"),
-                    ("tool-lettering", Tool::Lettering, "Lettering"),
-                    ("tool-fill", Tool::Fill, "Relleno"),
-                    ("tool-run", Tool::Run, "Corrida"),
-                    ("tool-satin", Tool::Satin, "Satén"),
-                    ("tool-fringe", Tool::Fringe, "Flecos"),
+                    ("tool-select", Tool::Select, t("Seleccionar")),
+                    ("tool-reforma", Tool::Reforma, t("Reforma")),
+                    ("tool-lettering", Tool::Lettering, t("Lettering")),
+                    ("tool-fill", Tool::Fill, t("Relleno")),
+                    ("tool-run", Tool::Run, t("Corrida")),
+                    ("tool-satin", Tool::Satin, t("Satén")),
+                    ("tool-fringe", Tool::Fringe, t("Flecos")),
                 ] {
                     if icon_button(ui, app, key, Vec2::new(30.0, 26.0), tip, true) {
                         select_tool(app, tool);
                     }
                 }
-                ui.separator();
-                if glyph_icon_button(ui, Glyph::Options, false, "Opciones") {
+                vsep(ui);
+                if glyph_icon_button(ui, Glyph::Options, false, t("Opciones")) {
                     app.show_options = true;
                 }
-                if glyph_icon_button(ui, Glyph::Hoops, false, "Mis bastidores") {
+                if glyph_icon_button(ui, Glyph::Hoops, false, t("Mis bastidores")) {
                     app.show_hoops = true;
                 }
-                if glyph_icon_button(ui, Glyph::Player, false, "Reproductor de puntadas") {
+                if glyph_icon_button(ui, Glyph::Player, false, t("Reproductor de puntadas")) {
                     app.show_player = true;
                 }
-                if glyph_icon_button(ui, Glyph::Info, false, "Acerca de EmbroideryCraft") {
+                if glyph_icon_button(ui, Glyph::Info, false, t("Acerca de EmbroideryCraft")) {
                     app.show_about = true;
                 }
                 ui.add_space(20.0);
-                ui.label("Zoom:");
+                ui.label( t("Zoom:") );
                 if ui.add(egui::DragValue::new(&mut app.zoom_pct).speed(1.0).suffix(" %")).changed() {
                     app.viewer.scale = app.zoom_pct / 100.0 * 3.0;
                 }
@@ -5701,15 +5660,15 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     ("0.00".into(), "0.00".into(), "0.00".into(), "0.00".into())
                 };
                 let (en_x, en_y) = ("X", "Y");
-                ui.label(format!("Pos. {en_x}:")); ui.monospace(px); ui.label("mm");
-                ui.label(format!("Pos. {en_y}:")); ui.monospace(py); ui.label("mm");
-                ui.label("Anch.:"); ui.monospace(w); ui.label("mm");
-                ui.label("Alt.:"); ui.monospace(h); ui.label("mm");
+                ui.label(tf("Pos. {}:", &[&format!("{en_x:}")])); ui.monospace(px); ui.label( t("mm") );
+                ui.label(tf("Pos. {}:", &[&format!("{en_y:}")])); ui.monospace(py); ui.label( t("mm") );
+                ui.label( t("Anch.:") ); ui.monospace(w); ui.label( t("mm") );
+                ui.label( t("Alt.:") ); ui.monospace(h); ui.label( t("mm") );
                 ui.add_space(12.0);
                 // Escalas X/Y editables: al cambiar se aplica el delta sobre
                 // la selección (con deshacer). Sin selección, deshabilitado.
                 ui.add_enabled_ui(!app.edit.selected.is_empty(), |ui| {
-                    ui.label("Escala X:");
+                    ui.label( t("Escala X:") );
                     if ui
                         .add(egui::DragValue::new(&mut app.scale_x).speed(1.0)
                             .range(10.0..=500.0).suffix(" %"))
@@ -5722,7 +5681,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             app.last_scale_x = app.scale_x;
                         }
                     }
-                    ui.label("Escala Y:");
+                    ui.label( t("Escala Y:") );
                     if ui
                         .add(egui::DragValue::new(&mut app.scale_y).speed(1.0)
                             .range(10.0..=500.0).suffix(" %"))
@@ -5744,7 +5703,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app,
                     "tb-rotate-left",
                     Vec2::new(30.0, 26.0),
-                    "Rotar −90° la selección",
+                    t("Rotar −90° la selección"),
                     sel,
                 ) {
                     transform_selected(&mut app.edit, Xf::RotNeg90);
@@ -5755,7 +5714,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app,
                     "tb-rotate-right",
                     Vec2::new(30.0, 26.0),
-                    "Rotar +90° la selección",
+                    t("Rotar +90° la selección"),
                     sel,
                 ) {
                     transform_selected(&mut app.edit, Xf::Rot90);
@@ -5766,7 +5725,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app,
                     "tb-skew-right",
                     Vec2::new(30.0, 26.0),
-                    "Inclinar +15° la selección",
+                    t("Inclinar +15° la selección"),
                     sel,
                 ) {
                     transform_selected(&mut app.edit, Xf::Skew(15.0));
@@ -5777,7 +5736,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app,
                     "tb-skew-left",
                     Vec2::new(30.0, 26.0),
-                    "Inclinar −15° la selección",
+                    t("Inclinar −15° la selección"),
                     sel,
                 ) {
                     transform_selected(&mut app.edit, Xf::Skew(-15.0));
@@ -5796,20 +5755,18 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut units,
-                                    viewer::Units::Metric,
-                                    "Métrico (mm)",
+                                    viewer::Units::Metric, t("Métrico (mm)") ,
                                 );
                                 ui.selectable_value(
                                     &mut units,
-                                    viewer::Units::Imperial,
-                                    "Imperial (pulgadas)",
+                                    viewer::Units::Imperial, t("Imperial (pulgadas)") ,
                                 );
                             });
                     },
                 );
                 if units != app.viewer.units {
                     app.viewer.units = units;
-                    app.message = format!("Unidades: {}", units.name());
+                    app.message = tf("Unidades: {}", &[&format!("{:}", units.name())]);
                 }
             });
         });
@@ -5822,7 +5779,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
         .show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
-                ui.label("Color nuevo:");
+                ui.label( t("Color nuevo:") );
                 let palette: [u32; 8] = [0xED1C24, 0x00A651, 0x0066B3, 0xFFF200, 0x1A1A1A, 0xF7941D, 0x922B21, 0x00AEEF];
                 for (i, c) in palette.iter().enumerate() {
                     let col = Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, *c as u8);
@@ -5830,10 +5787,10 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                         app.edit.color = i;
                     }
                 }
-                ui.separator();
+                vsep(ui);
                 ui.colored_label(
                     Color32::from_rgb(0x60, 0x60, 0x60),
-                    format!("Objetos: {}", app.edit.objects.len()),
+                    tf("Objetos: {}", &[&format!("{:}", app.edit.objects.len())]),
                 );
             });
         });
@@ -5845,37 +5802,37 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
         .show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
-                if let Some(i) = pattern_row(ui, "Contornos:", true, &mut app.edit.new_outline_pattern)
+                if let Some(i) = pattern_row(ui, t("Contornos:"), true, &mut app.edit.new_outline_pattern)
                 {
                     menus::apply_outline_pattern(app, i);
                 }
-                if let Some(i) = pattern_row(ui, "Rellenos:", false, &mut app.edit.new_fill_pattern) {
+                if let Some(i) = pattern_row(ui, t("Rellenos:"), false, &mut app.edit.new_fill_pattern) {
                     menus::apply_fill_pattern(app, i);
                 }
             });
         });
 
     // ── Cinta contextual: opciones de la herramienta activa ────────
-    egui::TopBottomPanel::top("opciones_herramienta")
+    egui::TopBottomPanel::top(t("opciones_herramienta"))
         .frame(bar_frame(app))
         .show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
-                ui.strong("Opciones:");
+                ui.strong( t("Opciones:") );
                 if text_ribbon(ui, app) {
-                    ui.separator();
+                    vsep(ui);
                 }
                 match app.edit.tool {
                     Tool::Run | Tool::TripleRun | Tool::Bean => {
-                        ui.label("Espaciado:");
+                        ui.label( t("Espaciado:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_density)
                                 .speed(0.1)
                                 .range(0.5..=10.0)
                                 .suffix(" mm"),
                         );
-                        ui.separator();
-                        ui.label("Unión:");
+                        vsep(ui);
+                        ui.label( t("Unión:") );
                         egui::ComboBox::from_id_salt("union_corrida")
                             .width(110.0)
                             .selected_text(app.edit.new_join.label())
@@ -5884,47 +5841,47 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     ui.selectable_value(&mut app.edit.new_join, j, j.label());
                                 }
                             });
-                        ui.label("— distancia entre puntadas y forma de las esquinas");
+                        ui.label( t("— distancia entre puntadas y forma de las esquinas") );
                     }
                     Tool::Satin => {
-                        ui.label("Ancho del satén:");
+                        ui.label( t("Ancho del satén:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_width)
                                 .speed(0.2)
                                 .range(1.0..=30.0)
                                 .suffix(" mm"),
                         );
-                        ui.separator();
-                        ui.label("Densidad:");
+                        vsep(ui);
+                        ui.label( t("Densidad:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_density)
                                 .speed(0.05)
                                 .range(0.2..=2.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("— separación entre pasadas");
-                        ui.checkbox(&mut app.edit.new_underlay, "Underlay (corrida central)");
+                        ui.label( t("— separación entre pasadas") );
+                        ui.checkbox(&mut app.edit.new_underlay, t("Underlay (corrida central)") );
                     }
                     Tool::Fringe => {
-                        ui.label("Largo del fleco:");
+                        ui.label( t("Largo del fleco:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_fringe_length)
                                 .speed(0.2)
                                 .range(3.0..=machine::MAX_STITCH_MM)
                                 .suffix(" mm"),
                         )
-                        .on_hover_text("Ancho del satén; máximo 12,1 mm (DST/PES)");
-                        ui.separator();
-                        ui.label("Densidad:");
+                        .on_hover_text( t("Ancho del satén; máximo 12,1 mm (DST/PES)") );
+                        vsep(ui);
+                        ui.label( t("Densidad:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_fringe_density)
                                 .speed(0.02)
                                 .range(0.15..=1.2)
                                 .suffix(" mm"),
                         );
-                        ui.separator();
-                        ui.label("Lado:");
-                        egui::ComboBox::from_id_salt("fringe_lado_cinta")
+                        vsep(ui);
+                        ui.label( t("Lado:") );
+                        egui::ComboBox::from_id_salt(t("fringe_lado_cinta"))
                             .width(100.0)
                             .selected_text(app.edit.new_fringe_side.label())
                             .show_ui(ui, |ui| {
@@ -5940,58 +5897,58 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 }
                             });
                         if ui
-                            .button("Invertir")
-                            .on_hover_text("Cambia el lado hacia el que salen los flecos")
+                            .button(t("Invertir"))
+                            .on_hover_text( t("Cambia el lado hacia el que salen los flecos") )
                             .clicked()
                         {
                             app.edit.new_fringe_side = app.edit.new_fringe_side.flipped();
                         }
-                        ui.separator();
-                        ui.small("Remates automáticos: el fleco siempre se remata.");
+                        vsep(ui);
+                        ui.small(t("Remates automáticos: el fleco siempre se remata."));
                     }
                     Tool::InputA | Tool::InputB | Tool::InputC => {
-                        ui.label("Ancho de columna:");
+                        ui.label( t("Ancho de columna:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_width)
                                 .speed(0.2)
                                 .range(1.0..=60.0)
                                 .suffix(" mm"),
                         );
-                        ui.checkbox(&mut app.edit.new_underlay, "Underlay (corrida central)");
+                        ui.checkbox(&mut app.edit.new_underlay, t("Underlay (corrida central)") );
                     }
                     Tool::Fill => {
-                        ui.label("Espaciado:");
+                        ui.label( t("Espaciado:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_density)
                                 .speed(0.1)
                                 .range(1.0..=20.0)
                                 .suffix(" mm"),
                         );
-                        ui.separator();
-                        ui.label("Ángulo:");
+                        vsep(ui);
+                        ui.label( t("Ángulo:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_angle)
                                 .speed(1.0)
                                 .range(0.0..=359.0)
                                 .suffix(" °"),
                         );
-                        ui.separator();
-                        ui.label("Margen:");
+                        vsep(ui);
+                        ui.label( t("Margen:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_margin)
                                 .speed(0.1)
                                 .range(-2.5..=10.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Contorno:");
+                        ui.label( t("Contorno:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_outline_width)
                                 .speed(0.1)
                                 .range(0.2..=10.0)
                                 .suffix(" mm"),
                         );
-                        ui.checkbox(&mut app.edit.new_underlay, "Underlay (perímetro)");
-                        ui.checkbox(&mut app.edit.new_laydown, "Puntada de base (laydown)");
+                        ui.checkbox(&mut app.edit.new_underlay, t("Underlay (perímetro)") );
+                        ui.checkbox(&mut app.edit.new_laydown, t("Puntada de base (laydown)") );
                     }
                     Tool::Polygon
                     | Tool::Circle
@@ -6005,25 +5962,25 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     | Tool::Heart
                     | Tool::Cross
                     | Tool::Arc => {
-                        ui.checkbox(&mut app.edit.new_outline_on, "Contorno");
-                        ui.checkbox(&mut app.edit.new_fill_on, "Relleno");
-                        ui.checkbox(&mut app.edit.new_laydown, "Base (laydown)");
-                        ui.separator();
-                        ui.label("Espaciado:");
+                        ui.checkbox(&mut app.edit.new_outline_on, t("Contorno") );
+                        ui.checkbox(&mut app.edit.new_fill_on, t("Relleno") );
+                        ui.checkbox(&mut app.edit.new_laydown, t("Base (laydown)") );
+                        vsep(ui);
+                        ui.label( t("Espaciado:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_density)
                                 .speed(0.1)
                                 .range(1.0..=20.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Margen:");
+                        ui.label( t("Margen:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_margin)
                                 .speed(0.1)
                                 .range(-2.5..=10.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Contorno:");
+                        ui.label( t("Contorno:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_outline_width)
                                 .speed(0.1)
@@ -6032,35 +5989,35 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                         );
                     }
                     Tool::Lettering => {
-                        ui.label("Fuente:");
+                        ui.label( t("Fuente:") );
                         font_combo(ui, "fuente_lettering", 140.0, &mut app.edit.new_font);
-                        ui.separator();
-                        ui.label("Altura:");
+                        vsep(ui);
+                        ui.label( t("Altura:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_size)
                                 .speed(0.5)
                                 .range(3.0..=60.0)
                                 .suffix(" mm"),
                         );
-                        ui.separator();
-                        ui.label("Entreletra:");
+                        vsep(ui);
+                        ui.label( t("Entreletra:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_letter_spacing)
                                 .speed(0.1)
                                 .range(-3.0..=10.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Línea base:");
+                        ui.label( t("Línea base:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_baseline)
                                 .speed(0.2)
                                 .range(-20.0..=20.0)
                                 .suffix(" mm"),
                         );
-                        ui.separator();
-                        ui.checkbox(&mut app.edit.new_letter_satin, "Satén");
+                        vsep(ui);
+                        ui.checkbox(&mut app.edit.new_letter_satin, t("Satén") );
                         if app.edit.new_letter_satin {
-                            ui.label("Ancho:");
+                            ui.label( t("Ancho:") );
                             ui.add(
                                 egui::DragValue::new(&mut app.edit.new_width)
                                     .speed(0.2)
@@ -6068,142 +6025,140 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     .suffix(" mm"),
                             );
                         }
-                        ui.label("— el texto se pide al hacer clic en el lienzo");
+                        ui.label( t("— el texto se pide al hacer clic en el lienzo") );
                     }
                     Tool::Reforma => {
                         if app.edit.selected.is_empty() {
-                            ui.label("clic en un objeto para mostrar sus puntos de control");
+                            ui.label( t("clic en un objeto para mostrar sus puntos de control") );
                         } else {
-                            ui.label(
-                                "arrastra un punto · doble clic en un tramo = insertar punto · clic derecho en un punto = borrar",
+                            ui.label( t("arrastra un punto · doble clic en un tramo = insertar punto · clic derecho en un punto = borrar") ,
                             );
                         }
                     }
                     Tool::Stub(StubTool::Buttonhole) => {
-                        ui.label("Largo:");
+                        ui.label( t("Largo:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_buttonhole_len)
                                 .speed(0.5)
                                 .range(4.0..=80.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Ancho:");
+                        ui.label( t("Ancho:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_buttonhole_width)
                                 .speed(0.2)
                                 .range(2.0..=20.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Ribete:");
+                        ui.label( t("Ribete:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_buttonhole_border)
                                 .speed(0.1)
                                 .range(0.5..=6.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Ángulo:");
+                        ui.label( t("Ángulo:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_buttonhole_angle)
                                 .speed(1.0)
                                 .range(0.0..=180.0)
                                 .suffix(" °"),
                         );
-                        ui.separator();
-                        ui.label("— clic en el lienzo para colocar el ojal");
+                        vsep(ui);
+                        ui.label( t("— clic en el lienzo para colocar el ojal") );
                     }
                     Tool::Stub(StubTool::Monogram) => {
-                        ui.label("Marco:");
+                        ui.label( t("Marco:") );
                         egui::ComboBox::from_id_salt("mono_marco")
                             .width(110.0)
                             .selected_text(
-                                design::MONOGRAM_FRAME_NAMES
-                                    [app.edit.new_mono_frame % design::MONOGRAM_FRAME_NAMES.len()],
+                                t(design::MONOGRAM_FRAME_NAMES
+                                    [app.edit.new_mono_frame % design::MONOGRAM_FRAME_NAMES.len()]),
                             )
                             .show_ui(ui, |ui| {
                                 for (i, name) in design::MONOGRAM_FRAME_NAMES.iter().enumerate() {
-                                    ui.selectable_value(&mut app.edit.new_mono_frame, i, *name);
+                                    ui.selectable_value(&mut app.edit.new_mono_frame, i, t(*name));
                                 }
                             });
-                        ui.label("Borde:");
+                        ui.label( t("Borde:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_mono_border)
                                 .speed(0.1)
                                 .range(0.4..=6.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Altura:");
+                        ui.label( t("Altura:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_size)
                                 .speed(0.5)
                                 .range(5.0..=60.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Fuente:");
+                        ui.label( t("Fuente:") );
                         font_combo(ui, "mono_fuente", 130.0, &mut app.edit.new_font);
-                        ui.checkbox(&mut app.edit.new_letter_satin, "Letras satén");
-                        ui.label("— clic en el lienzo para escribir las iniciales");
+                        ui.checkbox(&mut app.edit.new_letter_satin, t("Letras satén") );
+                        ui.label( t("— clic en el lienzo para escribir las iniciales") );
                     }
                     Tool::Stub(StubTool::TeamNames) => {
-                        ui.label("Columnas:");
+                        ui.label( t("Columnas:") );
                         ui.add(egui::DragValue::new(&mut app.edit.new_team_cols).range(1..=6));
-                        ui.label("Paso filas:");
+                        ui.label( t("Paso filas:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_team_row_gap)
                                 .speed(0.5)
                                 .range(0.0..=30.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Paso cols:");
+                        ui.label( t("Paso cols:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_team_col_gap)
                                 .speed(0.5)
                                 .range(0.0..=40.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Altura:");
+                        ui.label( t("Altura:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_size)
                                 .speed(0.5)
                                 .range(3.0..=40.0)
                                 .suffix(" mm"),
                         );
-                        ui.label("Fuente:");
+                        ui.label( t("Fuente:") );
                         font_combo(ui, "equipos_fuente", 130.0, &mut app.edit.new_font);
-                        ui.label("— clic en el lienzo para colocar los nombres");
+                        ui.label( t("— clic en el lienzo para colocar los nombres") );
                     }
                     Tool::Stub(StubTool::Laydown) => {
-                        ui.checkbox(&mut app.edit.new_laydown, "Base en rellenos nuevos");
-                        ui.label("— clic en un relleno para activar o quitar la rejilla de base");
+                        ui.checkbox(&mut app.edit.new_laydown, t("Base en rellenos nuevos") );
+                        ui.label( t("— clic en un relleno para activar o quitar la rejilla de base") );
                     }
                     Tool::Stub(StubTool::AutoDigitizing) => {
-                        ui.label("Ancho:");
+                        ui.label( t("Ancho:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.auto_opts.target_w_mm)
                                 .range(10.0..=300.0)
                                 .speed(0.5)
                                 .suffix(" mm"),
                         );
-                        if ui.button("Opciones...").clicked() {
+                        if ui.button( t("Opciones...") ).clicked() {
                             app.show_autodigitize = true;
                         }
-                        if ui.button("Elegir imagen...").clicked() {
+                        if ui.button( t("Elegir imagen...") ).clicked() {
                             app.auto_digitize_dialog();
                         }
                     }
                     Tool::Stub(StubTool::TextCurve) => {
-                        ui.label(
-                            "arrastra nodos y tiradores · doble clic en un tramo = añadir nodo · clic derecho en un nodo = borrarlo",
+                        ui.label( t("arrastra nodos y tiradores · doble clic en un tramo = añadir nodo · clic derecho en un nodo = borrarlo") ,
                         );
                     }
                     Tool::Stub(StubTool::Shaping) => {
-                        ui.label("Radio:");
+                        ui.label( t("Radio:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.shape_radius)
                                 .range(1.0..=60.0)
                                 .speed(0.2)
                                 .suffix(" mm"),
                         );
-                        ui.label("— arrastra sobre la selección para empujar sus puntos");
+                        ui.label( t("— arrastra sobre la selección para empujar sus puntos") );
                     }
                     Tool::Stub(StubTool::MirrorMerge) => {
                         ui.label(app.edit.tool.hint());
@@ -6211,31 +6166,31 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     Tool::Select => {
                         let n = app.edit.selected.len();
                         if n == 0 {
-                            ui.label("clic = seleccionar · arrastrar en vacío = marco");
+                            ui.label( t("clic = seleccionar · arrastrar en vacío = marco") );
                         } else {
-                            ui.label(format!("{} seleccionado(s):", n));
-                            if ui.button("Espejo ↔").clicked() {
+                            ui.label(tf("{} seleccionado(s):", &[&format!("{:}", n)]));
+                            if ui.button( t("Espejo ↔") ).clicked() {
                                 transform_selected(&mut app.edit, Xf::MirrorH);
                                 app.recompile();
                             }
-                            if ui.button("Espejo ↕").clicked() {
+                            if ui.button( t("Espejo ↕") ).clicked() {
                                 transform_selected(&mut app.edit, Xf::MirrorV);
                                 app.recompile();
                             }
-                            if ui.button("Girar 90°").clicked() {
+                            if ui.button( t("Girar 90°") ).clicked() {
                                 transform_selected(&mut app.edit, Xf::Rot90);
                                 app.recompile();
                             }
                         }
                     }
                     Tool::Zoom => {
-                        ui.label("clic = acercar · clic derecho = alejar · arrastrar = ampliar zona");
+                        ui.label( t("clic = acercar · clic derecho = alejar · arrastrar = ampliar zona") );
                     }
                     Tool::Pan => {
-                        ui.label("arrastra para desplazar el lienzo");
+                        ui.label( t("arrastra para desplazar el lienzo") );
                     }
                     Tool::PickColor => {
-                        ui.label("clic sobre un objeto para tomar su color");
+                        ui.label( t("clic sobre un objeto para tomar su color") );
                     }
                     Tool::FreehandSelect | Tool::SelectCurrent | Tool::PolygonSelect
                     | Tool::PolylineSelect => {
@@ -6251,10 +6206,10 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                         ui.label(k.hint());
                     }
                 }
-                ui.separator();
+                vsep(ui);
                 ui.colored_label(
                     Color32::from_rgb(0x60, 0x60, 0x60),
-                    "Shift: pasos de 1 mm · Ctrl: pasos de 10 mm",
+                    t("Shift: pasos de 1 mm · Ctrl: pasos de 10 mm"),
                 );
             });
         });
@@ -6278,93 +6233,93 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
             let groups: &[&[(&'static str, Tool, &str)]] = &[
                 // Toolbox — selección
                 &[
-                    ("tool-select", Tool::Select, "Selec."),
-                    ("tool-freehand-select", Tool::FreehandSelect, "Libre"),
-                    ("tool-select-current", Tool::SelectCurrent, "Actual"),
-                    ("tool-polygon-select", Tool::PolygonSelect, "Políg."),
-                    ("tool-polyline-select", Tool::PolylineSelect, "Línea"),
+                    ("tool-select", Tool::Select, t("Selec.")),
+                    (t("tool-freehand-select"), Tool::FreehandSelect, t("Libre")),
+                    (t("tool-select-current"), Tool::SelectCurrent, t("Actual")),
+                    (t("tool-polygon-select"), Tool::PolygonSelect, t("Políg.")),
+                    (t("tool-polyline-select"), Tool::PolylineSelect, t("Línea")),
                 ],
                 // Toolbox — remodelado y visualización
                 &[
-                    ("tool-reforma", Tool::Reforma, "Reforma"),
-                    ("tool-show-nodes", Tool::Stub(StubTool::ShowNodes), "Nodos"),
-                    ("tool-show-bezier", Tool::Stub(StubTool::ShowBezier), "Bézier"),
-                    ("tool-show-angles", Tool::Stub(StubTool::ShowStitchAngles), "Ángulos"),
-                    ("tool-show-entryexit", Tool::Stub(StubTool::ShowEntryExit), "Entrada"),
-                    ("tool-stitch-edit", Tool::Stub(StubTool::StitchEdit), "Puntada"),
-                    ("tool-keep-last", Tool::Stub(StubTool::KeepLastStitch), "Última"),
-                    ("tool-omit-last", Tool::Stub(StubTool::OmitLastStitch), "Omitir"),
+                    ("tool-reforma", Tool::Reforma, t("Reforma")),
+                    ("tool-show-nodes", Tool::Stub(StubTool::ShowNodes), t("Nodos")),
+                    ("tool-show-bezier", Tool::Stub(StubTool::ShowBezier), t("Bézier")),
+                    ("tool-show-angles", Tool::Stub(StubTool::ShowStitchAngles), t("Ángulos")),
+                    (t("tool-show-entryexit"), Tool::Stub(StubTool::ShowEntryExit), t("Entrada")),
+                    ("tool-stitch-edit", Tool::Stub(StubTool::StitchEdit), t("Puntada")),
+                    ("tool-keep-last", Tool::Stub(StubTool::KeepLastStitch), t("Última")),
+                    ("tool-omit-last", Tool::Stub(StubTool::OmitLastStitch), t("Omitir")),
                 ],
                 // Navegación
-                &[("tool-zoom", Tool::Zoom, "Zoom"), ("tool-pan", Tool::Pan, "Pan")],
+                &[("tool-zoom", Tool::Zoom, t("Zoom")), ("tool-pan", Tool::Pan, t("Pan"))],
                 // Traditional Digitizing — corridas
                 &[
-                    ("tool-run", Tool::Run, "Corrida"),
-                    ("tool-triple", Tool::TripleRun, "Triple"),
-                    ("tool-bean", Tool::Bean, "Bean"),
+                    ("tool-run", Tool::Run, t("Corrida")),
+                    ("tool-triple", Tool::TripleRun, t("Triple")),
+                    ("tool-bean", Tool::Bean, t("Bean")),
                 ],
-                &[("tool-satin", Tool::Satin, "Satén"), ("tool-fringe", Tool::Fringe, "Flecos")],
+                &[("tool-satin", Tool::Satin, t("Satén")), ("tool-fringe", Tool::Fringe, t("Flecos"))],
                 &[
-                    ("tool-inputa", Tool::InputA, "Entr. A"),
-                    ("tool-inputb", Tool::InputB, "Entr. B"),
-                    ("tool-inputc", Tool::InputC, "Entr. C"),
+                    ("tool-inputa", Tool::InputA, t("Entr. A")),
+                    ("tool-inputb", Tool::InputB, t("Entr. B")),
+                    ("tool-inputc", Tool::InputC, t("Entr. C")),
                 ],
-                &[("tool-fill", Tool::Fill, "Relleno")],
+                &[("tool-fill", Tool::Fill, t("Relleno"))],
                 // Traditional Digitizing — ángulo y agujeros
                 &[
-                    ("tool-stitch-angle", Tool::StitchAngle, "Ángulo"),
-                    ("tool-add-hole", Tool::Stub(StubTool::AddHole), "Agujero"),
-                    ("tool-remove-holes", Tool::Stub(StubTool::RemoveHoles), "Quitar"),
-                    ("tool-fill-holes", Tool::Stub(StubTool::FillHoles), "Rellenar"),
+                    (t("tool-stitch-angle"), Tool::StitchAngle, t("Ángulo")),
+                    ("tool-add-hole", Tool::Stub(StubTool::AddHole), t("Agujero")),
+                    (t("tool-remove-holes"), Tool::Stub(StubTool::RemoveHoles), t("Quitar")),
+                    ("tool-fill-holes", Tool::Stub(StubTool::FillHoles), t("Rellenar")),
                 ],
                 // Formas básicas (grupo con flyout: polígono, círculo,
                 // elipse, rectángulos, rombo, hexágono, triángulo, estrella,
                 // corazón, cruz y arco).
                 &[
-                    ("tool-polygon", Tool::Polygon, "Políg."),
-                    ("tool-circle", Tool::Circle, "Círculo"),
-                    ("tool-ellipse", Tool::Ellipse, "Elipse"),
-                    ("tool-rect", Tool::Rect, "Rect."),
-                    ("tool-rounded-rect", Tool::RoundedRect, "Redondeado"),
-                    ("tool-diamond", Tool::Diamond, "Diam."),
-                    ("tool-hexagon", Tool::Hexagon, "Hexág."),
-                    ("tool-triangle", Tool::Triangle, "Triáng."),
-                    ("tool-star", Tool::Star, "Estrella"),
-                    ("tool-heart", Tool::Heart, "Corazón"),
-                    ("tool-cross", Tool::Cross, "Cruz"),
-                    ("tool-arc", Tool::Arc, "Arco"),
+                    ("tool-polygon", Tool::Polygon, t("Políg.")),
+                    ("tool-circle", Tool::Circle, t("Círculo")),
+                    ("tool-ellipse", Tool::Ellipse, t("Elipse")),
+                    ("tool-rect", Tool::Rect, t("Rect.")),
+                    (t("tool-rounded-rect"), Tool::RoundedRect, t("Redondeado")),
+                    ("tool-diamond", Tool::Diamond, t("Diam.")),
+                    ("tool-hexagon", Tool::Hexagon, t("Hexág.")),
+                    ("tool-triangle", Tool::Triangle, t("Triáng.")),
+                    ("tool-star", Tool::Star, t("Estrella")),
+                    ("tool-heart", Tool::Heart, t("Corazón")),
+                    ("tool-cross", Tool::Cross, t("Cruz")),
+                    ("tool-arc", Tool::Arc, t("Arco")),
                 ],
                 // Graphics Digitizing — formas a mano alzada
                 &[
-                    ("tool-freehand-open", Tool::FreehandOpen, "M. abierta"),
-                    ("tool-freehand-closed", Tool::FreehandClosed, "M. cerrada"),
+                    (t("tool-freehand-open"), Tool::FreehandOpen, t("M. abierta")),
+                    (t("tool-freehand-closed"), Tool::FreehandClosed, t("M. cerrada")),
                 ],
                 // Lettering y cuentagotas
                 &[
-                    ("tool-lettering", Tool::Lettering, "Lettering"),
-                    ("tool-picker", Tool::PickColor, "Cuentag."),
+                    ("tool-lettering", Tool::Lettering, t("Lettering")),
+                    ("tool-picker", Tool::PickColor, t("Cuentag.")),
                 ],
                 // Toolbox — lettering avanzado
                 &[
-                    ("tool-team-names", Tool::Stub(StubTool::TeamNames), "Equipos"),
-                    ("tool-monogram", Tool::Stub(StubTool::Monogram), "Monogr."),
-                    ("tool-buttonhole", Tool::Stub(StubTool::Buttonhole), "Ojal"),
-                    ("tool-laydown", Tool::Stub(StubTool::Laydown), "Base"),
+                    ("tool-team-names", Tool::Stub(StubTool::TeamNames), t("Equipos")),
+                    ("tool-monogram", Tool::Stub(StubTool::Monogram), t("Monogr.")),
+                    ("tool-buttonhole", Tool::Stub(StubTool::Buttonhole), t("Ojal")),
+                    ("tool-laydown", Tool::Stub(StubTool::Laydown), t("Base")),
                 ],
                 // Toolbox — desfases y bordes
                 &[
-                    ("tool-offset-simple", Tool::Stub(StubTool::SimpleOffsets), "Desfase"),
-                    ("tool-offset-outlines", Tool::Stub(StubTool::OutlinesOffsets), "Contorno"),
-                    ("tool-offset-open", Tool::Stub(StubTool::OpenOffsets), "Abierto"),
-                    ("tool-border", Tool::Stub(StubTool::AddBorder), "Borde"),
-                    ("tool-blend", Tool::Stub(StubTool::MultiBlend), "Mezcla"),
+                    (t("tool-offset-simple"), Tool::Stub(StubTool::SimpleOffsets), t("Desfase")),
+                    (t("tool-offset-outlines"), Tool::Stub(StubTool::OutlinesOffsets), t("Contorno")),
+                    ("tool-offset-open", Tool::Stub(StubTool::OpenOffsets), t("Abierto")),
+                    ("tool-border", Tool::Stub(StubTool::AddBorder), t("Borde")),
+                    ("tool-blend", Tool::Stub(StubTool::MultiBlend), t("Mezcla")),
                 ],
                 // Toolbox — automatización y efectos
                 &[
-                    ("tool-auto-digitizing", Tool::Stub(StubTool::AutoDigitizing), "Auto"),
-                    ("tool-envelope", Tool::Stub(StubTool::Envelope), "Envol."),
-                    ("tool-shaping", Tool::Stub(StubTool::Shaping), "Forma"),
-                    ("tool-mirror-merge", Tool::Stub(StubTool::MirrorMerge), "Espejo"),
+                    (t("tool-auto-digitizing"), Tool::Stub(StubTool::AutoDigitizing), t("Auto")),
+                    ("tool-envelope", Tool::Stub(StubTool::Envelope), t("Envol.")),
+                    ("tool-shaping", Tool::Stub(StubTool::Shaping), t("Forma")),
+                    (t("tool-mirror-merge"), Tool::Stub(StubTool::MirrorMerge), t("Espejo")),
                 ],
             ];
             let mut area = egui::ScrollArea::vertical().id_salt("toolbox_scroll");
@@ -6554,10 +6509,10 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                 );
                 ui.add_space(4.0);
                 let tabs = [
-                    ("docker-properties", "Propiedades de objeto"),
-                    ("docker-objects", "Lista color-objeto"),
-                    ("docker-threads", "Hilos"),
-                    ("docker-clipart", "Clipart de bordado"),
+                    (t("docker-properties"), t("Propiedades de objeto")),
+                    ("docker-objects", t("Lista color-objeto")),
+                    ("docker-threads", t("Hilos")),
+                    ("docker-clipart", t("Clipart de bordado")),
                 ];
                 for (i, (key, name)) in tabs.iter().enumerate() {
                     let selected = app.right_open && app.right_tab == i;
@@ -6612,7 +6567,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
             ui.spacing_mut().item_spacing = Vec2::new(8.0, 6.0);
             match app.right_tab {
                 0 => {
-                    if panel_header(ui, app, "Propiedades de objeto") {
+                    if panel_header(ui, app, t("Propiedades de objeto")) {
                         app.right_open = false;
                     }
                     egui::ScrollArea::vertical()
@@ -6635,7 +6590,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.label(
-                                    egui::RichText::new("Imagen de fondo")
+                                    egui::RichText::new( t("Imagen de fondo") )
                                         .size(13.0)
                                         .strong(),
                                 );
@@ -6644,20 +6599,20 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         "{} · {:.0} × {:.0} mm",
                                         bm.name, bm.size_mm.0, bm.size_mm.1
                                     ));
-                                    ui.checkbox(&mut bm.visible, "Visible en el lienzo");
+                                    ui.checkbox(&mut bm.visible, t("Visible en el lienzo") );
                                     ui.add(
                                         egui::Slider::new(&mut bm.opacity, 0.05..=1.0)
-                                            .text("Opacidad"),
+                                            .text(t("Opacidad").to_string()),
                                     );
                                 }
                                 ui.horizontal(|ui| {
-                                    if ui.button("Cambiar…").clicked() {
+                                    if ui.button( t("Cambiar…") ).clicked() {
                                         change = true;
                                     }
-                                    if ui.button("Ajustar al diseño").clicked() {
+                                    if ui.button( t("Ajustar al diseño") ).clicked() {
                                         fit = true;
                                     }
-                                    if ui.button("Quitar").clicked() {
+                                    if ui.button( t("Quitar") ).clicked() {
                                         remove = true;
                                     }
                                 });
@@ -6671,13 +6626,13 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                         }
                         if remove {
                             app.viewer.bitmap = None;
-                            app.message = "Imagen de fondo quitada".into();
+                            app.message = t("Imagen de fondo quitada").into();
                         }
                         ui.separator();
                     }
                     if matches!(app.edit.tool, Tool::Stub(StubTool::StitchEdit)) {
                         let total = app.design.as_ref().map(|d| d.stitches.len()).unwrap_or(0);
-                        ui.label(format!("Edición de puntadas · {total}"));
+                        ui.label(tf("Edición de puntadas · {}", &[&format!("{total:}")]));
                         ui.add_space(2.0);
                         if let Some(st) = app.edit.stitch_sel.and_then(|i| {
                             app.design
@@ -6685,22 +6640,16 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 .and_then(|d| d.stitches.get(i))
                                 .map(|s| (i, *s))
                         }) {
-                            ui.label(format!(
-                                "Puntada #{} · {:.1}, {:.1} mm{}",
-                                st.0 + 1,
-                                st.1.x,
-                                st.1.y,
-                                if st.1.jump { "  (salto)" } else { "" }
-                            ));
+                            ui.label(tf("Puntada #{} · {}, {} mm{}", &[&format!("{:}", st.0 + 1), &format!("{:.1}", st.1.x), &format!("{:.1}", st.1.y), &format!("{:}", if st.1.jump { format!("  {}", t("(salto)")) } else { String::new() })]));
                         } else {
-                            ui.small("Clic sobre una puntada del lienzo para elegirla.");
+                            ui.small(t("Clic sobre una puntada del lienzo para elegirla."));
                         }
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             if ui
                                 .add_enabled(
                                     !app.edit.stitch_undo.is_empty(),
-                                    egui::Button::new("Deshacer"),
+                                    egui::Button::new( t("Deshacer") ),
                                 )
                                 .clicked()
                             {
@@ -6709,7 +6658,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             if ui
                                 .add_enabled(
                                     !app.edit.stitch_redo.is_empty(),
-                                    egui::Button::new("Rehacer"),
+                                    egui::Button::new( t("Rehacer") ),
                                 )
                                 .clicked()
                             {
@@ -6720,7 +6669,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             if ui
                                 .add_enabled(
                                     app.edit.stitch_sel.is_some(),
-                                    egui::Button::new("Borrar puntada"),
+                                    egui::Button::new( t("Borrar puntada") ),
                                 )
                                 .clicked()
                             {
@@ -6733,33 +6682,33 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     !app.edit.objects.is_empty()
                                         && (app.edit.stitch_rev != 0
                                             || !app.edit.stitch_undo.is_empty()),
-                                    egui::Button::new("Restaurar"),
+                                    egui::Button::new( t("Restaurar") ),
                                 )
                                 .clicked()
                             {
                                 app.recompile();
-                                app.message = "Puntadas regeneradas desde los objetos".into();
+                                app.message = t("Puntadas regeneradas desde los objetos").into();
                             }
                         });
                         ui.add_space(4.0);
                         ui.small(
-                            "Arrastra una puntada para moverla · Supr la borra · Ctrl+Z/Y deshace.",
+                            t("Arrastra una puntada para moverla · Supr la borra · Ctrl+Z/Y deshace."),
                         );
                         ui.separator();
                     } else if app.edit.selected.is_empty() {
-                        ui.label("Sin objeto seleccionado.");
+                        ui.label( t("Sin objeto seleccionado.") );
                         ui.add_space(4.0);
-                        ui.small("Usa Selección: clic sobre un objeto o arrastra un marco en el lienzo.");
+                        ui.small(t("Usa Selección: clic sobre un objeto o arrastra un marco en el lienzo."));
                     } else if app.edit.selected.len() > 1 {
-                        ui.label(format!("{} objetos seleccionados", app.edit.selected.len()));
+                        ui.label(tf("{} objetos seleccionados", &[&format!("{:}", app.edit.selected.len())]));
                         ui.add_space(4.0);
                     let b = if let Some(tex) = app.icons.get("action-delete") {
                         egui::Button::image_and_text(
                             egui::Image::from_texture((tex.id(), Vec2::new(14.0, 14.0))),
-                            "Borrar selección",
+                            t("Borrar selección"),
                         )
                     } else {
-                        egui::Button::new("Borrar selección")
+                        egui::Button::new( t("Borrar selección") )
                     };
                     if ui.add(b).clicked() {
                         if app.edit.delete_selection() {
@@ -6769,7 +6718,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     } else {
                         let i = app.edit.selected[0];
                         if i >= app.edit.objects.len() {
-                            ui.label("Sin objeto seleccionado.");
+                            ui.label( t("Sin objeto seleccionado.") );
                         } else {
                             // Fase 1: leer eventos y valores en temporales, sin mutar.
                             let theme_card_bg = app.card_bg();
@@ -6819,16 +6768,12 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                             .strong()
                                             .color(theme_fg),
                                     );
-                                    ui.small(format!(
-                                        "Objeto {} · {} puntos de control",
-                                        i + 1,
-                                        obj.points.len()
-                                    ));
+                                    ui.small(tf("Objeto {} · {} puntos de control", &[&format!("{:}", i + 1), &format!("{:}", obj.points.len())]));
                                 });
 
-                            props_heading(ui, "Tipo de puntada");
+                            props_heading(ui, t("Tipo de puntada"));
                             ui.horizontal(|ui| {
-                                ui.label("Tipo:");
+                                ui.label( t("Tipo:") );
                                 let mut nk = obj.kind;
                                 ui.add_enabled_ui(obj.kind != design::ObjKind::Lettering, |ui| {
                                     egui::ComboBox::from_id_salt("props_kind")
@@ -6854,10 +6799,10 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 }
                             });
                             if obj.kind == design::ObjKind::Lettering {
-                                ui.small("El texto se edita con la herramienta Lettering.");
+                                ui.small(t("El texto se edita con la herramienta Lettering."));
                             }
 
-                            props_heading(ui, "Color de hilo");
+                            props_heading(ui, t("Color de hilo"));
                             for (row, chunk) in design::DEFAULT_PALETTE.chunks(8).enumerate() {
                                 ui.horizontal(|ui| {
                                     for (k, c) in chunk.iter().enumerate() {
@@ -6885,12 +6830,12 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             }
                             ui.add_space(4.0);
                             if obj.kind != design::ObjKind::Lettering {
-                                props_heading(ui, "Tamaño");
+                                props_heading(ui, t("Tamaño"));
                                 if let Some(bb) = viewer::object_bbox(obj) {
                                     let bw = (bb.1.0 - bb.0.0).abs().max(0.1);
                                     let bh = (bb.1.1 - bb.0.1).abs().max(0.1);
                                     ui.horizontal(|ui| {
-                                        ui.label("Ancho:");
+                                        ui.label( t("Ancho:") );
                                         let mut v = bw;
                                         let r = ui.add(
                                             egui::DragValue::new(&mut v)
@@ -6906,7 +6851,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         }
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Alto:");
+                                        ui.label( t("Alto:") );
                                         let mut v = bh;
                                         let r = ui.add(
                                             egui::DragValue::new(&mut v)
@@ -6921,13 +6866,13 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                             new_target_h = Some(v);
                                         }
                                     });
-                                    ui.checkbox(&mut app.edit.size_lock, "Mantener proporción");
+                                    ui.checkbox(&mut app.edit.size_lock, t("Mantener proporción") );
                                 }
                             }
-                            props_heading(ui, "Puntada");
+                            props_heading(ui, t("Puntada"));
                             match obj.kind {
                                 design::ObjKind::Lettering => {
-                                    ui.label("Texto:");
+                                    ui.label( t("Texto:") );
                                     let mut tmp = obj.text.clone();
                                     let r = ui.text_edit_singleline(&mut tmp);
                                     if r.gained_focus() {
@@ -6938,7 +6883,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     }
                                     new_text = Some(tmp);
                                     ui.horizontal(|ui| {
-                                        ui.label("Altura:");
+                                        ui.label( t("Altura:") );
                                         let mut v = obj.size;
                                         let r = ui
                                             .add(egui::DragValue::new(&mut v)
@@ -6954,7 +6899,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         new_size = Some(v);
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Fuente:");
+                                        ui.label( t("Fuente:") );
                                         let mut nf = obj.font;
                                         let r = font_combo(ui, "fuente_obj", 130.0, &mut nf);
                                         if r {
@@ -6963,7 +6908,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         }
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Entreletra:");
+                                        ui.label( t("Entreletra:") );
                                         let mut v = obj.letter_spacing;
                                         let r = ui.add(
                                             egui::DragValue::new(&mut v)
@@ -6980,7 +6925,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         new_spacing = Some(v);
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Línea base:");
+                                        ui.label( t("Línea base:") );
                                         let mut v = obj.baseline;
                                         let r = ui.add(
                                             egui::DragValue::new(&mut v)
@@ -6997,12 +6942,12 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         new_baseline = Some(v);
                                     });
                                     let mut vls = obj.letter_satin;
-                                    if ui.checkbox(&mut vls, "Letra satén").changed() {
+                                    if ui.checkbox(&mut vls, t("Letra satén") ).changed() {
                                         toggled_letter_satin = Some(vls);
                                     }
                                     if obj.letter_satin {
                                         ui.horizontal(|ui| {
-                                            ui.label("Ancho satén:");
+                                            ui.label( t("Ancho satén:") );
                                             let mut v = obj.width;
                                             let r = ui.add(
                                                 egui::DragValue::new(&mut v)
@@ -7020,17 +6965,17 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         });
                                     }
                                     let mut vf = obj.fill_on;
-                                    if ui.checkbox(&mut vf, "Relleno").changed() {
+                                    if ui.checkbox(&mut vf, t("Relleno") ).changed() {
                                         toggled_fill = Some(vf);
                                     }
                                     let mut vo = obj.outline_on;
-                                    if ui.checkbox(&mut vo, "Contorno").changed() {
+                                    if ui.checkbox(&mut vo, t("Contorno") ).changed() {
                                         toggled_outline = Some(vo);
                                     }
                                 }
                                 design::ObjKind::Run | design::ObjKind::TripleRun | design::ObjKind::Bean => {
                                     ui.horizontal(|ui| {
-                                        ui.label("Unión:");
+                                        ui.label( t("Unión:") );
                                         let mut v = obj.join;
                                         egui::ComboBox::from_id_salt("props_union")
                                             .width(120.0)
@@ -7053,7 +6998,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 }
                                 design::ObjKind::Satin | design::ObjKind::InputA | design::ObjKind::InputB | design::ObjKind::InputC => {
                                     ui.horizontal(|ui| {
-                                        ui.label("Ancho satén:");
+                                        ui.label( t("Ancho satén:") );
                                         let mut v = obj.width;
                                         let r = ui
                                             .add(egui::DragValue::new(&mut v)
@@ -7070,12 +7015,12 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     });
                                     if obj.kind == design::ObjKind::InputC {
                                         let mut vs = obj.sublayer;
-                                        if ui.checkbox(&mut vs, "Subcapa central").changed() {
+                                        if ui.checkbox(&mut vs, t("Subcapa central") ).changed() {
                                             toggled_sublayer = Some(vs);
                                         }
                                     }
                                     let mut vu = obj.underlay;
-                                    if ui.checkbox(&mut vu, "Underlay").changed() {
+                                    if ui.checkbox(&mut vu, t("Underlay") ).changed() {
                                         toggled_underlay = Some(vu);
                                     }
                                 }
@@ -7083,7 +7028,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     let mut fp = obj.fringe.clone();
                                     let mut changed = false;
                                     ui.horizontal(|ui| {
-                                        ui.label("Largo:");
+                                        ui.label( t("Largo:") );
                                         let r = ui.add(
                                             egui::DragValue::new(&mut fp.length)
                                                 .speed(0.2)
@@ -7100,19 +7045,16 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     if obj.fringe.length_over_limit() {
                                         ui.colored_label(
                                             Color32::from_rgb(0xB8, 0x32, 0x3F),
-                                            format!(
-                                                "Supera el máximo de puntada ({:.1} mm). Se recorta al compilar.",
-                                                machine::MAX_STITCH_MM
-                                            ),
+                                            tf("Supera el máximo de puntada ({} mm). Se recorta al compilar.", &[&format!("{:.1}", machine::MAX_STITCH_MM)]),
                                         );
-                                        if ui.button("Recortar al máximo").clicked() {
+                                        if ui.button( t("Recortar al máximo") ).clicked() {
                                             fp.length = machine::MAX_STITCH_MM;
                                             changed = true;
                                             snap = true;
                                         }
                                     }
                                     ui.horizontal(|ui| {
-                                        ui.label("Densidad:");
+                                        ui.label( t("Densidad:") );
                                         let r = ui.add(
                                             egui::DragValue::new(&mut fp.density)
                                                 .speed(0.02)
@@ -7127,7 +7069,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         }
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Filas:");
+                                        ui.label( t("Filas:") );
                                         let r = ui.add(
                                             egui::DragValue::new(&mut fp.rows)
                                                 .speed(0.1)
@@ -7139,7 +7081,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         if r.changed() {
                                             changed = true;
                                         }
-                                        ui.label("Separación:");
+                                        ui.label( t("Separación:") );
                                         let r = ui.add(
                                             egui::DragValue::new(&mut fp.row_spacing)
                                                 .speed(0.05)
@@ -7154,7 +7096,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         }
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Anclaje:");
+                                        ui.label( t("Anclaje:") );
                                         let r = ui.add(
                                             egui::DragValue::new(&mut fp.anchor_stitch)
                                                 .speed(0.05)
@@ -7167,7 +7109,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         if r.changed() {
                                             changed = true;
                                         }
-                                        ui.label("Pasadas:");
+                                        ui.label( t("Pasadas:") );
                                         let r = ui.add(
                                             egui::DragValue::new(&mut fp.anchor_passes)
                                                 .speed(0.1)
@@ -7181,7 +7123,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         }
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Acabado:");
+                                        ui.label( t("Acabado:") );
                                         let mut st = fp.style;
                                         egui::ComboBox::from_id_salt("fringe_estilo")
                                             .width(190.0)
@@ -7201,7 +7143,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         }
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Aleatorio:");
+                                        ui.label( t("Aleatorio:") );
                                         let r = ui.add(
                                             egui::DragValue::new(&mut fp.random_length)
                                                 .speed(0.5)
@@ -7216,7 +7158,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         }
                                     });
                                     ui.horizontal(|ui| {
-                                        ui.label("Lado:");
+                                        ui.label( t("Lado:") );
                                         let mut sd = fp.side;
                                         egui::ComboBox::from_id_salt("fringe_lado")
                                             .width(110.0)
@@ -7235,8 +7177,8 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                             snap = true;
                                         }
                                         if ui
-                                            .button("Invertir")
-                                            .on_hover_text("Cambia el lado del fleco")
+                                            .button(t("Invertir"))
+                                            .on_hover_text( t("Cambia el lado del fleco") )
                                             .clicked()
                                         {
                                             fp.side = fp.side.flipped();
@@ -7252,9 +7194,9 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 }
                                 _ => {}
                             }
-                            props_heading(ui, "Efecto");
+                            props_heading(ui, t("Efecto"));
                             ui.horizontal(|ui| {
-                                ui.label("Tipo:");
+                                ui.label( t("Tipo:") );
                                 let mut fx = obj.effect;
                                 egui::ComboBox::from_id_salt("props_effect")
                                     .width(150.0)
@@ -7277,7 +7219,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             });
                             if obj.effect != design::Effect::None {
                                 ui.horizontal(|ui| {
-                                    ui.label("Intensidad:");
+                                    ui.label( t("Intensidad:") );
                                     let mut v = obj.effect_amount;
                                     let r = ui.add(
                                         egui::DragValue::new(&mut v)
@@ -7300,7 +7242,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             // su propio control en la sección superior.
                             if obj.kind != design::ObjKind::Fringe {
                                 ui.horizontal(|ui| {
-                                    ui.label("Espaciado:");
+                                    ui.label( t("Espaciado:") );
                                     let mut v = obj.density;
                                     let r = ui.add(
                                         egui::DragValue::new(&mut v)
@@ -7320,7 +7262,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             // Ángulo y capas del relleno.
                             if obj.kind == design::ObjKind::Fill {
                                 ui.horizontal(|ui| {
-                                    ui.label("Ángulo:");
+                                    ui.label( t("Ángulo:") );
                                     let mut v = obj.angle;
                                     let r = ui.add(
                                         egui::DragValue::new(&mut v)
@@ -7337,7 +7279,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     new_angle = Some(v);
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Margen:");
+                                    ui.label( t("Margen:") );
                                     let mut v = obj.margin;
                                     let r = ui.add(
                                         egui::DragValue::new(&mut v)
@@ -7354,7 +7296,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     new_margin = Some(v);
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Ancho de contorno:");
+                                    ui.label( t("Ancho de contorno:") );
                                     let mut v = obj.outline_width;
                                     let r = ui.add(
                                         egui::DragValue::new(&mut v)
@@ -7371,22 +7313,21 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     new_outline_width = Some(v);
                                 });
                                 let mut vf = obj.fill_on;
-                                if ui.checkbox(&mut vf, "Relleno").changed() {
+                                if ui.checkbox(&mut vf, t("Relleno") ).changed() {
                                     toggled_fill = Some(vf);
                                 }
                                 let mut vo = obj.outline_on;
-                                if ui.checkbox(&mut vo, "Contorno").changed() {
+                                if ui.checkbox(&mut vo, t("Contorno") ).changed() {
                                     toggled_outline = Some(vo);
                                 }
                                 let mut vu = obj.underlay;
-                                if ui.checkbox(&mut vu, "Underlay").changed() {
+                                if ui.checkbox(&mut vu, t("Underlay") ).changed() {
                                     toggled_underlay = Some(vu);
                                 }
                                 let mut vl = obj.laydown;
                                 if ui
-                                    .checkbox(&mut vl, "Puntada de base (laydown)")
-                                    .on_hover_text(
-                                        "Rejilla cruzada ligera bajo el relleno para telas con pelo",
+                                    .checkbox(&mut vl, t("Puntada de base (laydown)"))
+                                    .on_hover_text( t("Rejilla cruzada ligera bajo el relleno para telas con pelo") ,
                                     )
                                     .changed()
                                 {
@@ -7394,23 +7335,21 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 }
                                 let mut vol = obj.omit_last;
                                 if ui
-                                    .checkbox(&mut vol, "Omitir última puntada")
-                                    .on_hover_text(
-                                        "No cose la última puntada del objeto (columnas y rellenos)",
+                                    .checkbox(&mut vol, t("Omitir última puntada"))
+                                    .on_hover_text( t("No cose la última puntada del objeto (columnas y rellenos)") ,
                                     )
                                     .changed()
                                 {
                                     toggled_omit_last = Some(vol);
                                 }
                                 ui.horizontal(|ui| {
-                                    ui.label(format!("Agujeros: {}", obj.holes.len()));
+                                    ui.label(tf("Agujeros: {}", &[&format!("{:}", obj.holes.len())]));
                                     if ui
                                         .add_enabled(
                                             !obj.holes.is_empty(),
-                                            egui::Button::new("Rellenar"),
+                                            egui::Button::new( t("Rellenar") ),
                                         )
-                                        .on_hover_text(
-                                            "Quita los agujeros del relleno seleccionado para coser esas zonas",
+                                        .on_hover_text( t("Quita los agujeros del relleno seleccionado para coser esas zonas") ,
                                         )
                                         .clicked()
                                     {
@@ -7420,13 +7359,9 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             }
                             ui.add_space(4.0);
                             if let Some(bb) = viewer::object_bbox(obj) {
-                                ui.label(format!(
-                                    "Medidas: {:.1} × {:.1} mm",
-                                    (bb.1.0 - bb.0.0).abs(),
-                                    (bb.1.1 - bb.0.1).abs()
-                                ));
+                                ui.label(tf("Medidas: {} × {} mm", &[&format!("{:.1}", (bb.1.0 - bb.0.0).abs()), &format!("{:.1}", (bb.1.1 - bb.0.1).abs())]));
                             }
-                            ui.label(format!("Puntos de control: {}", obj.points.len()));
+                            ui.label(tf("Puntos de control: {}", &[&format!("{:}", obj.points.len())]));
                             if obj.has_bezier() {
                                 let curved = obj
                                     .handles
@@ -7434,7 +7369,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     .enumerate()
                                     .filter(|(i, _)| obj.node_is_smooth(*i))
                                     .count();
-                                ui.label(format!("Curvas Bézier: {curved} nodo(s) suave(s)"));
+                                ui.label(tf("Curvas Bézier: {} nodo(s) suave(s)", &[&format!("{curved:}")]));
                             }
 
                             // Fase 2: snapshot del estado previo y aplicación a
@@ -7574,7 +7509,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             }
                             if let Some(k) = new_object_kind {
                                 app.message =
-                                    format!("Tipo de puntada cambiado a {}.", k.label());
+                                    tf("Tipo de puntada cambiado a {}.", &[&format!("{:}", k.label())]);
                             }
                             if dirty {
                                 app.recompile();
@@ -7584,15 +7519,15 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     });
                 }
                 1 => {
-                    if panel_header(ui, app, "Lista color-objeto") {
+                    if panel_header(ui, app, t("Lista color-objeto")) {
                         app.right_open = false;
                     }
                     if app.edit.objects.is_empty() {
-                        ui.label("Diseño vacío");
+                        ui.label( t("Diseño vacío") );
                     } else {
                         for (i, obj) in app.edit.objects.iter().enumerate() {
                             let sel = app.edit.selected.contains(&i);
-                            let label = format!("{}. {} ({} pts)", i + 1, obj.label(), obj.points.len());
+                            let label = tf("{}. {} ({} pts)", &[&format!("{:}", i + 1), &format!("{:}", obj.label()), &format!("{:}", obj.points.len())]);
                             if ui.selectable_label(sel, &label).clicked() {
                                 app.edit.selected = vec![i];
                             }
@@ -7602,10 +7537,10 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             let b = if let Some(tex) = app.icons.get("action-delete") {
                                 egui::Button::image_and_text(
                                     egui::Image::from_texture((tex.id(), Vec2::new(14.0, 14.0))),
-                                    "Borrar seleccionado",
+                                    t("Borrar seleccionado"),
                                 )
                             } else {
-                                egui::Button::new("Borrar seleccionado")
+                                egui::Button::new( t("Borrar seleccionado") )
                             };
                             if ui.add(b).clicked() {
                                 if app.edit.delete_selection() {
@@ -7614,24 +7549,24 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             }
                             ui.horizontal(|ui| {
                                 if ui
-                                    .small_button("Subir")
-                                    .on_hover_text("Coser antes")
+                                    .small_button(t("Subir"))
+                                    .on_hover_text( t("Coser antes") )
                                     .clicked()
                                     && move_selected_order(&mut app.edit, true)
                                 {
                                     app.recompile();
                                 }
                                 if ui
-                                    .small_button("Bajar")
-                                    .on_hover_text("Coser después")
+                                    .small_button(t("Bajar"))
+                                    .on_hover_text( t("Coser después") )
                                     .clicked()
                                     && move_selected_order(&mut app.edit, false)
                                 {
                                     app.recompile();
                                 }
                                 if ui
-                                    .small_button("Orden…")
-                                    .on_hover_text("Secuencia y sentido de costura")
+                                    .small_button(t("Orden…"))
+                                    .on_hover_text( t("Secuencia y sentido de costura") )
                                     .clicked()
                                 {
                                     app.show_sequence = true;
@@ -7642,15 +7577,15 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     }
                     ui.separator();
                     if let Some(d) = &app.design {
-                        ui.label(format!("{} — {} puntadas", d.name, d.stats.stitch_count));
+                        ui.label(tf("{} — {} puntadas", &[&format!("{:}", d.name), &format!("{:}", d.stats.stitch_count)]));
                     }
                 }
                 2 => {
-                    if panel_header(ui, app, "Hilos") {
+                    if panel_header(ui, app, t("Hilos")) {
                         app.right_open = false;
                     }
                     ui.horizontal(|ui| {
-                        ui.label("Carta:");
+                        ui.label( t("Carta:") );
                         let names: Vec<&str> =
                             app.charts.iter().map(|c| c.name.as_str()).collect();
                         egui::ComboBox::from_id_salt("carta_docker")
@@ -7661,14 +7596,14 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     ui.selectable_value(&mut app.chart_idx, i, *n);
                                 }
                             });
-                        if ui.button("Ver carta").clicked() {
+                        if ui.button( t("Ver carta") ).clicked() {
                             app.show_palette = true;
                         }
                     });
                     ui.separator();
                     if let Some(d) = &app.design {
                         if d.color_indices.is_empty() {
-                            ui.label("Sin hilos");
+                            ui.label( t("Sin hilos") );
                         }
                         for (i, ci) in d.color_indices.iter().enumerate() {
                             let c = design::DEFAULT_PALETTE
@@ -7686,7 +7621,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                     Color32::from_rgb(c[0], c[1], c[2]),
                                 );
                                 ui.vertical(|ui| {
-                                    ui.label(format!("Color {}", i + 1));
+                                    ui.label(tf("Color {}", &[&format!("{:}", i + 1)]));
                                     if let Some(chart) = app.charts.get(app.chart_idx) {
                                         if let Some(k) = threads::nearest(&chart.threads, c) {
                                             let t = &chart.threads[k];
@@ -7700,14 +7635,14 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             });
                         }
                     } else {
-                        ui.label("Sin hilos");
+                        ui.label( t("Sin hilos") );
                     }
                 }
                 _ => {
-                    if panel_header(ui, app, "Clipart de bordado") {
+                    if panel_header(ui, app, t("Clipart de bordado")) {
                         app.right_open = false;
                     }
-                    ui.small("Artes vectoriales integrados: clic para insertar en el centro.");
+                    ui.small(t("Artes vectoriales integrados: clic para insertar en el centro."));
                     ui.add_space(4.0);
                     egui::ScrollArea::vertical()
                         .id_salt("clipart_scroll")
@@ -7735,12 +7670,12 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                 // los slots de color del diseño).
                 let n_cw = app.edit.colorways.len();
                 egui::ComboBox::from_id_salt("colorway").width(140.0)
-                    .selected_text(format!("Colorway {}", app.edit.active_colorway + 1))
+                    .selected_text(tf("Colorway {}", &[&format!("{:}", app.edit.active_colorway + 1)]))
                     .show_ui(ui, |ui| {
                         for i in 0..n_cw {
                             let sel = ui.selectable_label(
                                 i == app.edit.active_colorway,
-                                format!("Colorway {}", i + 1),
+                                tf("Colorway {}", &[&format!("{:}", i + 1)]),
                             );
                             if sel.clicked() {
                                 app.edit.active_colorway = i;
@@ -7793,10 +7728,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 }
                             }
                         }
-                        resp.on_hover_text(format!(
-                            "Hilo {} — clic: siguiente hilo · clic dcho.: anterior",
-                            i + 1
-                        ));
+                        resp.on_hover_text(tf("Hilo {} — clic: siguiente hilo · clic dcho.: anterior", &[&format!("{:}", i + 1)]));
                     }
                 }
                 ui.separator();
@@ -7805,7 +7737,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app,
                     "cw-add-thread",
                     Vec2::new(26.0, 22.0),
-                    "Añadir un hilo nuevo al colorway activo",
+                    t("Añadir un hilo nuevo al colorway activo"),
                     true,
                 ) {
                     let pal_len = design::DEFAULT_PALETTE.len();
@@ -7832,7 +7764,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app,
                     "cw-remove-thread",
                     Vec2::new(26.0, 22.0),
-                    "Quitar el último hilo del colorway activo",
+                    t("Quitar el último hilo del colorway activo"),
                     can_remove_thread,
                 ) {
                     if let Some(cw) = app.edit.colorways.get_mut(app.edit.active_colorway) {
@@ -7841,10 +7773,10 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app.edit.manual_threads = true;
                 }
                 ui.separator();
-                if zoom_icon_button(ui, false, "Alejar") {
+                if zoom_icon_button(ui, false, t("Alejar")) {
                     app.viewer.zoom_out();
                 }
-                if zoom_icon_button(ui, true, "Acercar") {
+                if zoom_icon_button(ui, true, t("Acercar")) {
                     app.viewer.zoom_in();
                 }
                 ui.separator();
@@ -7853,7 +7785,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app,
                     "cw-duplicate",
                     Vec2::new(26.0, 22.0),
-                    "Duplicar el colorway activo",
+                    t("Duplicar el colorway activo"),
                     true,
                 ) {
                     let cw = app
@@ -7872,7 +7804,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     app,
                     "cw-delete",
                     Vec2::new(26.0, 22.0),
-                    "Quitar el colorway activo",
+                    t("Quitar el colorway activo"),
                     can_delete_cw,
                 ) {
                     app.edit.colorways.remove(app.edit.active_colorway);
@@ -7902,27 +7834,19 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
             };
             ui.vertical(|ui| {
                 let text = if let Some(d) = &app.design {
-                    format!(
-                        "{}  —  St: {}  Saltos: {}  CC: {}  ({:.1} × {:.1} mm)",
-                        d.name,
-                        d.stats.stitch_count,
-                        d.stats.jump_count,
-                        d.stats.color_changes,
-                        d.stats.width_mm(),
-                        d.stats.height_mm()
-                    )
+                    tf("{}  —  St: {}  Saltos: {}  CC: {}  ({} × {} mm)", &[&format!("{:}", d.name), &format!("{:}", d.stats.stitch_count), &format!("{:}", d.stats.jump_count), &format!("{:}", d.stats.color_changes), &format!("{:.1}", d.stats.width_mm()), &format!("{:.1}", d.stats.height_mm())])
                 } else {
-                    "Diseño vacío".to_string()
+                    t("Diseño vacío").to_string()
                 };
                 status_row(
                     ui,
                     egui::RichText::new(text).color(app.label_fg()),
-                    "Plumetis Auto 90%  ·  EmbroideryCraft".to_string(),
+                    t("Plumetis Auto 90%  ·  EmbroideryCraft").to_string(),
                     muted,
                 );
                 let pointer = match app.viewer.cursor_mm {
-                    Some((x, y)) => format!("Puntero: X {x:.2}  Y {y:.2} mm"),
-                    None => "Puntero: —".to_string(),
+                    Some((x, y)) => tf("Puntero: X {}  Y {} mm", &[&format!("{x:.2}"), &format!("{y:.2}")]),
+                    None => t("Puntero: —").to_string(),
                 };
                 status_row(
                     ui,
@@ -7977,7 +7901,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                         let text = egui::RichText::new(label).size(11.0).color(color);
                         if let Some(g) = app.tab_group(i) {
                             ui.label(
-                                egui::RichText::new("●")
+                                egui::RichText::new( t("●") )
                                     .size(9.0)
                                     .color(group_color(g)),
                             );
@@ -8006,26 +7930,26 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             close_tab = Some(i);
                         }
                         resp.context_menu(|ui| {
-                            if ui.button("Cerrar").clicked() {
+                            if ui.button( t("Cerrar") ).clicked() {
                                 close_tab = Some(i);
                                 ui.close_menu();
                             }
-                            ui.menu_button("Grupo de pestañas", |ui| {
+                            ui.menu_button( t("Grupo de pestañas") , |ui| {
                                 for g in 0u8..5 {
                                     if ui
-                                        .button(format!("Grupo {}", g + 1))
+                                        .button(tf("Grupo {}", &[&format!("{:}", g + 1)]))
                                         .clicked()
                                     {
                                         group_change = Some((i, Some(g)));
                                         ui.close_menu();
                                     }
                                 }
-                                if ui.button("Quitar del grupo").clicked() {
+                                if ui.button(t("Quitar del grupo")).clicked() {
                                     group_change = Some((i, None));
                                     ui.close_menu();
                                 }
                             });
-                            ui.menu_button("Ir al grupo", |ui| {
+                            ui.menu_button( t("Ir al grupo") , |ui| {
                                 if let Some(g) = app.tab_group(i) {
                                     let targets: Vec<usize> = (0..app.doc_count())
                                         .filter(|&t| app.tab_group(t) == Some(g))
@@ -8037,14 +7961,14 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                         }
                                     }
                                 } else {
-                                    ui.label("Sin grupo");
+                                    ui.label(t("Sin grupo").to_string());
                                 }
                             });
                         });
                         if active
                             && ui
                                 .small_button("✕")
-                                .on_hover_text("Cerrar documento")
+                                .on_hover_text( t("Cerrar documento") )
                                 .clicked()
                         {
                             close_tab = Some(i);
@@ -8054,7 +7978,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                 }
                 if ui
                     .small_button("+")
-                    .on_hover_text("Nuevo documento")
+                    .on_hover_text( t("Nuevo documento") )
                     .clicked()
                 {
                     add_tab = true;
@@ -8071,8 +7995,8 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
     if let Some((i, g)) = group_change {
         app.set_tab_group(i, g);
         app.message = match g {
-            Some(g) => format!("Pestaña «{}» en el grupo {}", app.tab_name(i), g + 1),
-            None => format!("Pestaña «{}» sin grupo", app.tab_name(i)),
+            Some(g) => tf("Pestaña «{}» en el grupo {}", &[&format!("{:}", app.tab_name(i)), &format!("{:}", g + 1)]),
+            None => tf("Pestaña «{}» sin grupo", &[&format!("{:}", app.tab_name(i))]),
         };
     }
 
@@ -8140,7 +8064,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             ui.painter().text(
                                 r.right_top() + egui::vec2(-10.0, 10.0),
                                 egui::Align2::RIGHT_TOP,
-                                "Vista 2 · solo lectura",
+                                t("Vista 2 · solo lectura"),
                                 egui::FontId::proportional(11.0),
                                 Color32::from_gray(0x8C),
                             );
@@ -8287,7 +8211,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
         team_names_window(ctx, app);
     }
     if app.show_about {
-        egui::Window::new("Acerca de EmbroideryCraft")
+        egui::Window::new( t("Acerca de EmbroideryCraft") )
             .collapsible(false)
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
@@ -8305,14 +8229,14 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     ui.add_space(2.0);
                     ui.colored_label(
                         Color32::from_rgb(0x60, 0x60, 0x60),
-                        "Editor de bordados — digitalización, formatos de máquina y colorways",
+                        t("Editor de bordados — digitalización, formatos de máquina y colorways"),
                     );
                     ui.colored_label(
                         Color32::from_rgb(0x60, 0x60, 0x60),
-                        "Formatos: DST · EXP · PES · JEF · VP3 · XXX · HUS · SEW · PCS · U01 · SHV · JPX",
+                        t("Formatos: DST · EXP · PES · JEF · VP3 · XXX · HUS · SEW · PCS · U01 · SHV · JPX"),
                     );
                     ui.add_space(8.0);
-                    if ui.button("Cerrar").clicked() {
+                    if ui.button( t("Cerrar") ).clicked() {
                         app.show_about = false;
                     }
                     ui.add_space(4.0);
@@ -8323,13 +8247,13 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
     // Diálogo de conexiones de máquina (Hardware Setup del original)
     if app.show_machines {
         const KINDS: [&str; 4] = ["Serie (COM)", "TCP / LAN", "Carpeta vigilada", "Simulador"];
-        egui::Window::new("Conexiones de máquina (Hardware Setup)")
+        egui::Window::new( t("Conexiones de máquina (Hardware Setup)") )
             .collapsible(false)
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 if app.machines.is_empty() {
-                    ui.label("No hay conexiones configuradas.");
+                    ui.label( t("No hay conexiones configuradas.") );
                     ui.add_space(4.0);
                 }
                 let mut remove: Option<usize> = None;
@@ -8337,24 +8261,24 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     ui.horizontal(|ui| {
                         icon_image(ui, app, "tb-print", Vec2::new(14.0, 14.0));
                         ui.label(&m.name);
-                        ui.label(format!("{} — {}", m.kind.label(), m.kind.detail()));
-                        ui.label(format!("({})", m.format.to_uppercase()));
+                        ui.label(tf("{} — {}", &[&format!("{:}", m.kind.label()), &format!("{:}", m.kind.detail())]));
+                        ui.label(tf("({})", &[&format!("{:}", m.format.to_uppercase())]));
                         let activa = app.send_job.as_ref().map_or(false, |j| j.machine == i);
                         let en_cola = app.send_queue.count_for(i);
                         if activa {
                             ui.colored_label(
                                 queue_state_color(QueueState::Sending, app.dark),
-                                "Enviando",
+                                t("Enviando"),
                             );
                         } else if en_cola > 0 {
-                            ui.label(format!("· {en_cola} en cola"));
+                            ui.label(tf("· {} en cola", &[&format!("{en_cola:}")]));
                         }
                         if icon_button(
                             ui,
                             app,
                             "action-delete",
                             Vec2::new(20.0, 18.0),
-                            "Eliminar conexión",
+                            t("Eliminar conexión"),
                             !activa,
                         ) {
                             remove = Some(i);
@@ -8378,13 +8302,13 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                 }
                 ui.add_space(8.0);
                 ui.separator();
-                ui.heading("Nueva conexión");
+                ui.heading( t("Nueva conexión") );
                 ui.horizontal(|ui| {
-                    ui.label("Nombre:");
+                    ui.label( t("Nombre:") );
                     ui.text_edit_singleline(&mut app.new_name);
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Tipo:");
+                    ui.label( t("Tipo:") );
                     egui::ComboBox::from_id_salt("tipo_maquina").width(140.0)
                         .selected_text(KINDS[app.new_kind])
                         .show_ui(ui, |ui| {
@@ -8393,17 +8317,17 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             }
                         });
                     if app.new_kind == 0 {
-                        ui.label("Baudios:");
+                        ui.label( t("Baudios:") );
                         egui::ComboBox::from_id_salt("baudios").width(80.0)
                             .selected_text(if app.new_baud == 0 { "9600" } else { "38400" })
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut app.new_baud, 0, "9600");
-                                ui.selectable_value(&mut app.new_baud, 1, "38400");
+                                ui.selectable_value(&mut app.new_baud, 0, t("9600") );
+                                ui.selectable_value(&mut app.new_baud, 1, t("38400") );
                             });
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Formato:");
+                    ui.label( t("Formato:") );
                     let format = machine::FORMATS
                         [app.new_format.min(machine::FORMATS.len() - 1)]
                     .to_uppercase();
@@ -8415,8 +8339,8 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             }
                         });
                     if ui
-                        .button("Caydo (USB)")
-                        .on_hover_text("Prepara una conexión de carpeta para el USB de la Caydo")
+                        .button(t("Caydo (USB)"))
+                        .on_hover_text( t("Prepara una conexión de carpeta para el USB de la Caydo") )
                         .clicked()
                     {
                         // El preset vive en `MachineConnection::new_caydo` para
@@ -8431,13 +8355,13 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     }
                 });
                 ui.small(
-                    "Caydo CE01: USB en FAT32, archivos en la raíz y formatos PES, DST o EXP. \
-                     Los nombres se acortan a 8.3 y en mayúsculas.",
+                    t("Caydo CE01: USB en FAT32, archivos en la raíz y formatos PES, DST o EXP. \
+                     Los nombres se acortan a 8.3 y en mayúsculas."),
                 );
                 match app.new_kind {
                     0 => {
                         ui.horizontal(|ui| {
-                            ui.label("Puerto:");
+                            ui.label( t("Puerto:") );
                             ui.text_edit_singleline(&mut app.new_port);
                             for p in machine::list_serial_ports() {
                                 if ui.small_button(&p).clicked() {
@@ -8445,23 +8369,23 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 }
                             }
                         });
-                        ui.small("8 bits de datos · 1 parada · sin paridad · handshake hardware");
+                        ui.small(t("8 bits de datos · 1 parada · sin paridad · handshake hardware"));
                     }
                     1 => {
                         ui.horizontal(|ui| {
-                            ui.label("Host:");
+                            ui.label( t("Host:") );
                             ui.text_edit_singleline(&mut app.new_host);
-                            ui.label("Puerto:");
+                            ui.label( t("Puerto:") );
                             ui.text_edit_singleline(&mut app.new_tcpport);
                         });
                     }
                     2 => {
                         ui.horizontal(|ui| {
-                            ui.label("Carpeta:");
+                            ui.label( t("Carpeta:") );
                             ui.text_edit_singleline(&mut app.new_folder);
-                            if ui.button("Elegir…").clicked() {
+                            if ui.button( t("Elegir…") ).clicked() {
                                 if let Some(dir) = rfd::FileDialog::new()
-                                    .set_title("Carpeta de la máquina o raíz del USB")
+                                    .set_title(t("Carpeta de la máquina o raíz del USB"))
                                     .pick_folder()
                                 {
                                     app.new_folder = dir.display().to_string();
@@ -8469,17 +8393,17 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             }
                         });
                         ui.small(
-                            "La máquina (o su software) lee los diseños de esta carpeta. \
-                             Para la Caydo, elige la raíz del USB.",
+                            t("La máquina (o su software) lee los diseños de esta carpeta. \
+                             Para la Caydo, elige la raíz del USB."),
                         );
                     }
                     _ => {
-                        ui.label("No requiere configuración. Verifica el flujo sin hardware.");
+                        ui.label( t("No requiere configuración. Verifica el flujo sin hardware.") );
                     }
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Añadir conexión").clicked() {
+                    if ui.button( t("Añadir conexión") ).clicked() {
                         let kind = match app.new_kind {
                             0 => machine::LinkKind::Serial {
                                 port: app.new_port.clone(),
@@ -8501,7 +8425,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             auto_download: true,
                         });
                     }
-                    if ui.button("Cerrar").clicked() {
+                    if ui.button( t("Cerrar") ).clicked() {
                         app.show_machines = false;
                     }
                 });
@@ -8510,13 +8434,13 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
 
     // Diálogo de envío (Stitch Manager / Connection Manager)
     if app.show_send {
-        egui::Window::new("Enviar a máquina (Stitch Manager)")
+        egui::Window::new( t("Enviar a máquina (Stitch Manager)") )
             .collapsible(false)
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 if app.machines.is_empty() {
-                    ui.label("Configure una conexión en Hardware Setup (menú Configuración).");
+                    ui.label( t("Configure una conexión en Hardware Setup (menú Configuración).") );
                 } else {
                     app.send_sel = app.send_sel.min(app.machines.len() - 1);
                     let names: Vec<String> = app
@@ -8532,7 +8456,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             }
                         });
                     ui.horizontal(|ui| {
-                        ui.label("Formato:");
+                        ui.label( t("Formato:") );
                         let current = app.machines[app.send_sel].format.to_uppercase();
                         egui::ComboBox::from_id_salt("formato_envio").width(90.0)
                             .selected_text(current)
@@ -8546,37 +8470,36 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                 }
                             });
                         ui.checkbox(
-                            &mut app.machines[app.send_sel].auto_download,
-                            "Auto descarga",
+                            &mut app.machines[app.send_sel].auto_download, t("Auto descarga") ,
                         );
                     });
                     ui.small(
-                        "Caydo CE01: PES conserva los colores; DST es universal; EXP no lleva color.",
+                        t("Caydo CE01: PES conserva los colores; DST es universal; EXP no lleva color."),
                     );
                     ui.add_space(8.0);
                     let busy = app.send_job.is_some();
                     ui.horizontal(|ui| {
                         ui.add_enabled_ui(!busy, |ui| {
-                            if ui.button("Enviar diseño actual").clicked() {
+                            if ui.button( t("Enviar diseño actual") ).clicked() {
                                 app.start_send(app.send_sel);
                             }
                         });
                         if ui
-                            .button("Añadir a la cola")
-                            .on_hover_text("Prepara el diseño y lo deja esperando su turno")
+                            .button(t("Añadir a la cola"))
+                            .on_hover_text( t("Prepara el diseño y lo deja esperando su turno") )
                             .clicked()
                         {
                             app.enqueue_current(app.send_sel);
                         }
                         if busy {
-                            if ui.button("Cancelar").clicked() {
+                            if ui.button( t("Cancelar") ).clicked() {
                                 if let Some(job) = &mut app.send_job {
                                     job.cancelled = true;
                                     job.cancel
                                         .store(true, std::sync::atomic::Ordering::Relaxed);
                                 }
                                 app.queue_running = false;
-                                app.send_msg = "Cancelando envío…".into();
+                                app.send_msg = t("Cancelando envío…").into();
                             }
                         }
                     });
@@ -8598,21 +8521,21 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     ui.add_space(8.0);
                     ui.separator();
                     ui.horizontal(|ui| {
-                        ui.strong("Cola");
-                        ui.label(format!("{} pendiente(s)", app.send_queue.pending()));
+                        ui.strong( t("Cola") );
+                        ui.label(tf("{} pendiente(s)", &[&format!("{:}", app.send_queue.pending())]));
                         ui.add_enabled_ui(!busy && app.send_queue.pending() > 0, |ui| {
-                            if ui.button("Iniciar cola").clicked() {
+                            if ui.button( t("Iniciar cola") ).clicked() {
                                 app.start_queue();
                             }
                         });
-                        if ui.button("Vaciar terminados").clicked() {
+                        if ui.button( t("Vaciar terminados") ).clicked() {
                             app.send_queue.clear_finished();
                         }
                     });
                     if app.send_queue.items.is_empty() {
                         ui.small(
-                            "La cola está vacía. «Añadir a la cola» deja el diseño \
-                             esperando para la conexión elegida.",
+                            t("La cola está vacía. «Añadir a la cola» deja el diseño \
+                             esperando para la conexión elegida."),
                         );
                     } else {
                         let mut remove = None;
@@ -8622,10 +8545,10 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                             .show(ui, |ui| {
                                 for it in &app.send_queue.items {
                                     ui.horizontal(|ui| {
-                                        ui.label(format!("#{}", it.id));
+                                        ui.label(tf("#{}", &[&format!("{:}", it.id)]));
                                         ui.label(&it.design);
-                                        ui.label(format!("-> {}", it.target));
-                                        ui.label(format!("[{}]", it.format));
+                                        ui.label(tf("-> {}", &[&format!("{:}", it.target)]));
+                                        ui.label(tf("[{}]", &[&format!("{:}", it.format)]));
                                         let color = queue_state_color(it.state, app.dark);
                                         ui.colored_label(color, it.state.label());
                                         if it.state != QueueState::Sending
@@ -8634,7 +8557,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                                                 app,
                                                 "action-delete",
                                                 Vec2::new(20.0, 18.0),
-                                                "Quitar de la cola",
+                                                t("Quitar de la cola"),
                                                 true,
                                             )
                                         {
@@ -8653,7 +8576,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     ui.colored_label(app.label_fg(), &app.send_msg);
                 }
                 ui.add_space(8.0);
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     app.show_send = false;
                 }
             });
@@ -8662,11 +8585,11 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
     // Diálogo de Lettering (aparece al hacer clic con la herramienta A)
     if let Some(at) = app.edit.lettering_at {
         let mut done = false;
-        egui::Window::new("Lettering")
+        egui::Window::new( t("Lettering") )
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.label("Texto a bordar (acentos, ñ y minúsculas incluidos):");
+                ui.label( t("Texto a bordar (acentos, ñ y minúsculas incluidos):") );
                 ui.add(
                     egui::TextEdit::multiline(&mut app.lettering_text)
                         .desired_width(200.0)
@@ -8674,9 +8597,9 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                 );
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    ui.label("Fuente:");
+                    ui.label( t("Fuente:") );
                     font_combo(ui, "fuente_dialogo", 140.0, &mut app.edit.new_font);
-                    ui.label("Altura:");
+                    ui.label( t("Altura:") );
                     ui.add(
                         egui::DragValue::new(&mut app.edit.new_size)
                             .speed(0.5)
@@ -8685,14 +8608,14 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     );
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Entreletra:");
+                    ui.label( t("Entreletra:") );
                     ui.add(
                         egui::DragValue::new(&mut app.edit.new_letter_spacing)
                             .speed(0.1)
                             .range(-3.0..=10.0)
                             .suffix(" mm"),
                     );
-                    ui.label("Línea base:");
+                    ui.label( t("Línea base:") );
                     ui.add(
                         egui::DragValue::new(&mut app.edit.new_baseline)
                             .speed(0.2)
@@ -8701,9 +8624,9 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                     );
                 });
                 ui.horizontal(|ui| {
-                    ui.checkbox(&mut app.edit.new_letter_satin, "Letra satén");
+                    ui.checkbox(&mut app.edit.new_letter_satin, t("Letra satén") );
                     if app.edit.new_letter_satin {
-                        ui.label("Ancho:");
+                        ui.label( t("Ancho:") );
                         ui.add(
                             egui::DragValue::new(&mut app.edit.new_width)
                                 .speed(0.2)
@@ -8714,7 +8637,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Bordar").clicked() && !app.lettering_text.trim().is_empty() {
+                    if ui.button( t("Bordar") ).clicked() && !app.lettering_text.trim().is_empty() {
                         app.edit.snapshot();
                         let mut obj = design::EmbObject::open(
                             design::ObjKind::Lettering,
@@ -8737,7 +8660,7 @@ fn draw_editor(ctx: &egui::Context, app: &mut App) {
                         app.recompile();
                         done = true;
                     }
-                    if ui.button("Cancelar").clicked() {
+                    if ui.button( t("Cancelar") ).clicked() {
                         done = true;
                     }
                 });
@@ -8757,7 +8680,7 @@ fn print_preview_window(ctx: &egui::Context, app: &mut App) {
     let mut do_svg = false;
     let mut do_notes = false;
     let mut close = false;
-    egui::Window::new("Vista previa de impresión")
+    egui::Window::new( t("Vista previa de impresión") )
         .collapsible(false)
         .resizable(false)
         .default_width(520.0)
@@ -8767,26 +8690,20 @@ fn print_preview_window(ctx: &egui::Context, app: &mut App) {
                     ui.allocate_exact_size(Vec2::new(480.0, 340.0), egui::Sense::hover());
                 export::paint_preview(ui.painter(), rect, d, cw.as_deref());
                 ui.add_space(4.0);
-                ui.label(format!(
-                    "{} · {} puntadas · {:.1} × {:.1} mm",
-                    d.name,
-                    d.stats.stitch_count,
-                    d.stats.width_mm(),
-                    d.stats.height_mm()
-                ));
+                ui.label(tf("{} · {} puntadas · {} × {} mm", &[&format!("{:}", d.name), &format!("{:}", d.stats.stitch_count), &format!("{:.1}", d.stats.width_mm()), &format!("{:.1}", d.stats.height_mm())]));
             } else {
-                ui.label("No hay diseño que imprimir.");
+                ui.label( t("No hay diseño que imprimir.") );
             }
             if !notas.is_empty() {
                 ui.add_space(6.0);
                 ui.separator();
                 ui.label(
-                    egui::RichText::new("Instrucciones de producción (flecos)")
+                    egui::RichText::new( t("Instrucciones de producción (flecos)") )
                         .strong()
                         .color(Color32::from_rgb(0xB8, 0x32, 0x3F)),
                 );
                 egui::ScrollArea::vertical()
-                    .id_salt("fringe_notes_scroll")
+                    .id_salt(t("fringe_notes_scroll"))
                     .max_height(132.0)
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
@@ -8798,22 +8715,22 @@ fn print_preview_window(ctx: &egui::Context, app: &mut App) {
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Imprimir").clicked() {
+                if ui.button( t("Imprimir") ).clicked() {
                     do_print = true;
                 }
-                if ui.button("Guardar PNG...").clicked() {
+                if ui.button( t("Guardar PNG...") ).clicked() {
                     do_png = true;
                 }
-                if ui.button("Guardar SVG...").clicked() {
+                if ui.button( t("Guardar SVG...") ).clicked() {
                     do_svg = true;
                 }
                 if ui
-                    .add_enabled(!notas.is_empty(), egui::Button::new("Hoja de producción..."))
+                    .add_enabled(!notas.is_empty(), egui::Button::new( t("Hoja de producción...") ))
                     .clicked()
                 {
                     do_notes = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
@@ -8838,36 +8755,35 @@ fn print_preview_window(ctx: &egui::Context, app: &mut App) {
 /// Opciones de visualización y unidades (Configuración → Opciones).
 fn options_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
-    egui::Window::new("Opciones")
+    egui::Window::new( t("Opciones") )
         .collapsible(false)
         .resizable(false)
         .default_width(340.0)
         .show(ctx, |ui| {
-            ui.heading("Unidades");
+            ui.heading( t("Unidades") );
             let mut units = app.viewer.units;
             egui::ComboBox::from_id_salt("opt_units")
                 .width(200.0)
                 .selected_text(units.name())
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut units, viewer::Units::Metric, "Métrico (mm)");
+                    ui.selectable_value(&mut units, viewer::Units::Metric, t("Métrico (mm)") );
                     ui.selectable_value(
                         &mut units,
-                        viewer::Units::Imperial,
-                        "Imperial (pulgadas)",
+                        viewer::Units::Imperial, t("Imperial (pulgadas)") ,
                     );
                 });
             app.viewer.units = units;
             ui.separator();
-            ui.heading("Bastidor");
+            ui.heading( t("Bastidor") );
             ui.horizontal(|ui| {
-                ui.label("Ancho:");
+                ui.label( t("Ancho:") );
                 ui.add(
                     egui::DragValue::new(&mut app.viewer.hoop.0)
                         .speed(1.0)
                         .range(0.0..=1000.0)
                         .suffix(" mm"),
                 );
-                ui.label("Alto:");
+                ui.label( t("Alto:") );
                 ui.add(
                     egui::DragValue::new(&mut app.viewer.hoop.1)
                         .speed(1.0)
@@ -8876,19 +8792,18 @@ fn options_window(ctx: &egui::Context, app: &mut App) {
                 );
             });
             ui.checkbox(
-                &mut app.viewer.show_hoop,
-                "Mostrar el límite del bastidor en el lienzo",
+                &mut app.viewer.show_hoop, t("Mostrar el límite del bastidor en el lienzo") ,
             );
-            if ui.button("Ajustar bastidor al diseño").clicked() {
+            if ui.button( t("Ajustar bastidor al diseño") ).clicked() {
                 app.auto_hoop();
             }
             ui.separator();
-            ui.heading("Fondo del lienzo");
+            ui.heading( t("Fondo del lienzo") );
             ui.horizontal(|ui| {
                 for (name, c) in [
-                    ("Gris", Color32::from_rgb(0xE4, 0xE4, 0xE4)),
-                    ("Blanco", Color32::WHITE),
-                    ("Azulado", Color32::from_rgb(0xF2, 0xF5, 0xFA)),
+                    (t("Gris"), Color32::from_rgb(0xE4, 0xE4, 0xE4)),
+                    (t("Blanco"), Color32::WHITE),
+                    (t("Azulado"), Color32::from_rgb(0xF2, 0xF5, 0xFA)),
                 ] {
                     if swatch(ui, c, app.viewer.canvas_bg == c) {
                         app.viewer.canvas_bg = c;
@@ -8897,19 +8812,19 @@ fn options_window(ctx: &egui::Context, app: &mut App) {
                 }
             });
             ui.separator();
-            ui.heading("Visualización");
-            ui.checkbox(&mut app.viewer.show_grid, "Cuadrícula");
-            ui.checkbox(&mut app.viewer.show_rulers, "Reglas y guías");
-            ui.checkbox(&mut app.viewer.show_stitches, "Puntadas");
-            ui.checkbox(&mut app.viewer.trueview, "TrueView (hilo)");
-            ui.checkbox(&mut app.viewer.dim_background, "Atenuar fondo");
-            ui.checkbox(&mut app.viewer.snap_grid, "Ajustar a la cuadrícula");
-            ui.checkbox(&mut app.viewer.show_outlines, "Contornos de objetos");
-            ui.checkbox(&mut app.viewer.show_jumps, "Conectores (saltos)");
-            ui.checkbox(&mut app.viewer.show_needle_points, "Puntos de aguja");
-            ui.checkbox(&mut app.viewer.show_functions, "Funciones (cambios de color)");
+            ui.heading( t("Visualización") );
+            ui.checkbox(&mut app.viewer.show_grid, t("Cuadrícula") );
+            ui.checkbox(&mut app.viewer.show_rulers, t("Reglas y guías") );
+            ui.checkbox(&mut app.viewer.show_stitches, t("Puntadas") );
+            ui.checkbox(&mut app.viewer.trueview, t("TrueView (hilo)") );
+            ui.checkbox(&mut app.viewer.dim_background, t("Atenuar fondo") );
+            ui.checkbox(&mut app.viewer.snap_grid, t("Ajustar a la cuadrícula") );
+            ui.checkbox(&mut app.viewer.show_outlines, t("Contornos de objetos") );
+            ui.checkbox(&mut app.viewer.show_jumps, t("Conectores (saltos)") );
+            ui.checkbox(&mut app.viewer.show_needle_points, t("Puntos de aguja") );
+            ui.checkbox(&mut app.viewer.show_functions, t("Funciones (cambios de color)") );
             ui.add_space(8.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -8934,7 +8849,7 @@ fn apply_toolbar_group(app: &mut App, idx: usize) {
     if g.props {
         app.right_open = true;
     }
-    app.message = format!("Grupo de barras: {}", g.name);
+    app.message = tf("Grupo de barras: {}", &[&format!("{:}", g.name)]);
 }
 
 /// Administración de los grupos de barras de herramientas.
@@ -8943,12 +8858,12 @@ fn groups_window(ctx: &egui::Context, app: &mut App) {
     let mut apply: Option<usize> = None;
     let mut remove: Option<usize> = None;
     let mut save = false;
-    egui::Window::new("Grupos de barras de herramientas")
+    egui::Window::new( t("Grupos de barras de herramientas") )
         .collapsible(false)
         .resizable(false)
         .default_width(380.0)
         .show(ctx, |ui| {
-            ui.label("Un grupo guarda qué barras y dockers están visibles:");
+            ui.label( t("Un grupo guarda qué barras y dockers están visibles:") );
             for (i, g) in app.toolbar_groups.iter().enumerate() {
                 ui.horizontal(|ui| {
                     if ui.button(&g.name).clicked() {
@@ -8956,32 +8871,32 @@ fn groups_window(ctx: &egui::Context, app: &mut App) {
                     }
                     if g.builtin {
                         ui.small("incorporado");
-                    } else if ui.small_button("Eliminar").clicked() {
+                    } else if ui.small_button( t("Eliminar") ).clicked() {
                         remove = Some(i);
                     }
                 });
             }
             ui.separator();
-            ui.label("Guardar la visibilidad actual como grupo nuevo:");
+            ui.label( t("Guardar la visibilidad actual como grupo nuevo:") );
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut app.group_name)
-                        .hint_text("Nombre del grupo")
+                        .hint_text(t("Nombre del grupo").to_string())
                         .desired_width(200.0),
                 );
-                if ui.button("Guardar").clicked() {
+                if ui.button( t("Guardar") ).clicked() {
                     save = true;
                 }
             });
             ui.separator();
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
     if save {
         let name = app.group_name.trim().to_string();
         if name.is_empty() {
-            app.message = "Escribe un nombre para el grupo".into();
+            app.message = t("Escribe un nombre para el grupo").into();
         } else {
             let g = ToolbarGroup {
                 name: name.clone(),
@@ -8996,7 +8911,7 @@ fn groups_window(ctx: &egui::Context, app: &mut App) {
             };
             app.toolbar_groups.push(g);
             app.group_name.clear();
-            app.message = format!("Grupo de barras «{name}» guardado");
+            app.message = tf("Grupo de barras «{}» guardado", &[&format!("{name:}")]);
         }
     }
     if let Some(i) = apply {
@@ -9010,7 +8925,7 @@ fn groups_window(ctx: &egui::Context, app: &mut App) {
             .unwrap_or(false)
         {
             let g = app.toolbar_groups.remove(i);
-            app.message = format!("Grupo «{}» eliminado", g.name);
+            app.message = tf("Grupo «{}» eliminado", &[&format!("{:}", g.name)]);
         }
     }
     if close {
@@ -9022,17 +8937,16 @@ fn groups_window(ctx: &egui::Context, app: &mut App) {
 fn motifs_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
     let mut open = true;
-    egui::Window::new("Motivos de puntada")
+    egui::Window::new( t("Motivos de puntada") )
         .open(&mut open)
         .collapsible(false)
         .default_width(600.0)
         .show(ctx, |ui| {
-            ui.label(
-                "Elige un motivo y aplícalo a la selección o úsalo en objetos nuevos. \
-                 Si no hay selección, el botón de aplicar también cambia el valor por defecto.",
+            ui.label( t("Elige un motivo y aplícalo a la selección o úsalo en objetos nuevos. \
+                 Si no hay selección, el botón de aplicar también cambia el valor por defecto.") ,
             );
             for outline in [false, true] {
-                let title = if outline { "Contornos" } else { "Rellenos" };
+                let title = if outline { t("Contornos") } else { t("Rellenos") };
                 let names = if outline {
                     &design::OUTLINE_PATTERN_NAMES
                 } else {
@@ -9060,8 +8974,8 @@ fn motifs_window(ctx: &egui::Context, app: &mut App) {
                                         app.motif_fill_sel = i;
                                     }
                                 }
-                                resp.on_hover_text(names[i]);
-                                ui.small(names[i]);
+                                resp.on_hover_text(t(names[i]));
+                                ui.small(t(names[i]));
                             });
                         }
                     });
@@ -9072,24 +8986,20 @@ fn motifs_window(ctx: &egui::Context, app: &mut App) {
                     } else {
                         app.motif_fill_sel
                     };
-                    if ui.button(format!("Aplicar {title} a la selección")).clicked() {
+                    if ui.button(tf("Aplicar {} a la selección", &[&format!("{title:}")])).clicked() {
                         if outline {
                             menus::apply_outline_pattern(app, sel);
                         } else {
                             menus::apply_fill_pattern(app, sel);
                         }
                     }
-                    if ui.button("Usar en objetos nuevos").clicked() {
+                    if ui.button( t("Usar en objetos nuevos") ).clicked() {
                         if outline {
                             app.edit.new_outline_pattern = sel;
                         } else {
                             app.edit.new_fill_pattern = sel;
                         }
-                        app.message = format!(
-                            "Motivo de {} para objetos nuevos: {}",
-                            if outline { "contorno" } else { "relleno" },
-                            names[sel]
-                        );
+                        app.message = tf("Motivo de {} para objetos nuevos: {}", &[&format!("{:}", if outline { t("contorno") } else { t("relleno") }), &format!("{:}", t(names[sel]))]);
                     }
                 });
             }
@@ -9102,12 +9012,9 @@ fn motifs_window(ctx: &egui::Context, app: &mut App) {
                 .get(app.edit.new_outline_pattern % 12)
                 .copied()
                 .unwrap_or("");
-            ui.small(format!(
-                "Nuevos objetos: relleno «{}», contorno «{}».",
-                active_fill, active_outline
-            ));
+            ui.small(tf("Nuevos objetos: relleno «{}», contorno «{}».", &[&format!("{:}", t(active_fill)), &format!("{:}", t(active_outline))]));
             ui.add_space(6.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -9121,35 +9028,35 @@ fn motifs_window(ctx: &egui::Context, app: &mut App) {
 fn text_fill_window(ctx: &egui::Context, app: &mut App) {
     let mut open = true;
     let mut pick = false;
-    egui::Window::new("Rellenar con texto")
+    egui::Window::new( t("Rellenar con texto") )
         .open(&mut open)
         .collapsible(false)
         .default_width(420.0)
         .show(ctx, |ui| {
-            ui.label("Convierte una imagen en plantilla y rellena su silueta con texto.");
-            ui.small("La imagen solo se usa para trazar el contorno: no se añade al diseño.");
+            ui.label( t("Convierte una imagen en plantilla y rellena su silueta con texto.") );
+            ui.small(t("La imagen solo se usa para trazar el contorno: no se añade al diseño."));
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label("Texto:");
+                ui.label( t("Texto:") );
                 ui.add(
                     egui::TextEdit::singleline(&mut app.text_fill_text)
                         .desired_width(220.0)
-                        .hint_text("TEXTO"),
+                        .hint_text(t("TEXTO").to_string()),
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("Fuente:");
+                ui.label( t("Fuente:") );
                 font_combo(ui, "text_fill_font", 140.0, &mut app.edit.new_font);
             });
             ui.horizontal(|ui| {
-                ui.label("Altura:");
+                ui.label( t("Altura:") );
                 ui.add(
                     egui::DragValue::new(&mut app.text_fill_size)
                         .speed(0.2)
                         .range(3.0..=30.0)
                         .suffix(" mm"),
                 );
-                ui.label("Ancho:");
+                ui.label( t("Ancho:") );
                 ui.add(
                     egui::DragValue::new(&mut app.text_fill_width)
                         .speed(1.0)
@@ -9158,17 +9065,17 @@ fn text_fill_window(ctx: &egui::Context, app: &mut App) {
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("Interlínea:");
+                ui.label( t("Interlínea:") );
                 ui.add(
                     egui::DragValue::new(&mut app.text_fill_step)
                         .speed(0.01)
                         .range(1.05..=2.5)
                         .suffix(" ×"),
                 );
-                ui.checkbox(&mut app.text_fill_repeat, "Repetir hasta llenar");
+                ui.checkbox(&mut app.text_fill_repeat, t("Repetir hasta llenar") );
             });
             ui.add_space(8.0);
-            if ui.button("Elegir imagen...").clicked() {
+            if ui.button( t("Elegir imagen...") ).clicked() {
                 pick = true;
             }
         });
@@ -9181,9 +9088,9 @@ fn text_fill_window(ctx: &egui::Context, app: &mut App) {
 /// Traza la imagen elegida y crea las líneas de texto dentro de su silueta.
 fn text_fill_from_image(app: &mut App) {
     let Some(path) = rfd::FileDialog::new()
-        .add_filter("Imágenes (PNG, JPG, WebP)", &["png", "jpg", "jpeg", "webp"])
-        .add_filter("Todos los archivos", &["*"])
-        .set_title("Rellenar con texto")
+        .add_filter(t("Imágenes (PNG, JPG, WebP)"), &["png", "jpg", "jpeg", "webp"])
+        .add_filter(t("Todos los archivos"), &["*"])
+        .set_title(t("Rellenar con texto"))
         .pick_file()
     else {
         return;
@@ -9206,7 +9113,7 @@ fn text_fill_from_image(app: &mut App) {
         Some(s) => s,
         None => {
             app.message =
-                "La imagen no tiene formas detectables (usa fondo transparente o blanco)".into();
+                t("La imagen no tiene formas detectables (usa fondo transparente o blanco)").into();
             return;
         }
     };
@@ -9221,7 +9128,7 @@ fn text_fill_from_image(app: &mut App) {
     };
     let objects = design::text_fill_objects(&shape.outer, &shape.holes, &fill);
     if objects.is_empty() {
-        app.message = "El contorno es demasiado pequeño para la altura de letra elegida".into();
+        app.message = t("El contorno es demasiado pequeño para la altura de letra elegida").into();
         return;
     }
     app.edit.snapshot();
@@ -9231,9 +9138,7 @@ fn text_fill_from_image(app: &mut App) {
     app.edit.selected = (start..app.edit.objects.len()).collect();
     app.recompile();
     app.show_text_fill = false;
-    app.message = format!(
-        "Relleno de texto: {count} líneas creadas desde la imagen (la imagen no se añade)"
-    );
+    app.message = tf("Relleno de texto: {} líneas creadas desde la imagen (la imagen no se añade)", &[&format!("{count:}")]);
 }
 
 /// Área absoluta de un contorno cerrado (shoelace).
@@ -9253,27 +9158,27 @@ fn contour_area(p: &[(f32, f32)]) -> f32 {
 fn letters_window(ctx: &egui::Context, app: &mut App) {
     let mut open = true;
     let mut close = false;
-    egui::Window::new("Letras refinadas")
+    egui::Window::new( t("Letras refinadas") )
         .open(&mut open)
         .collapsible(false)
         .default_width(440.0)
         .show(ctx, |ui| {
-            ui.label(format!("Destino: {}", app.letter_draft.target));
-            ui.small("Los cambios se aplican con los botones de abajo.");
+            ui.label(tf("Destino: {}", &[&format!("{:}", app.letter_draft.target)]));
+            ui.small(t("Los cambios se aplican con los botones de abajo."));
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label("Fuente:");
+                ui.label( t("Fuente:") );
                 font_combo(ui, "letras_fuente", 180.0, &mut app.letter_draft.font);
             });
             ui.horizontal(|ui| {
-                ui.label("Altura:");
+                ui.label( t("Altura:") );
                 ui.add(
                     egui::DragValue::new(&mut app.letter_draft.size)
                         .speed(0.2)
                         .range(2.0..=80.0)
                         .suffix(" mm"),
                 );
-                ui.label("Entreletra:");
+                ui.label( t("Entreletra:") );
                 ui.add(
                     egui::DragValue::new(&mut app.letter_draft.spacing)
                         .speed(0.05)
@@ -9282,17 +9187,17 @@ fn letters_window(ctx: &egui::Context, app: &mut App) {
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("Línea base:");
+                ui.label( t("Línea base:") );
                 ui.add(
                     egui::DragValue::new(&mut app.letter_draft.baseline)
                         .speed(0.1)
                         .range(-20.0..=20.0)
                         .suffix(" mm"),
                 );
-                ui.checkbox(&mut app.letter_draft.satin, "Letra satén");
+                ui.checkbox(&mut app.letter_draft.satin, t("Letra satén") );
             });
             ui.horizontal(|ui| {
-                ui.label("Efecto:");
+                ui.label( t("Efecto:") );
                 let mut fx = app.letter_draft.effect;
                 egui::ComboBox::from_id_salt("letras_efecto")
                     .width(160.0)
@@ -9321,19 +9226,19 @@ fn letters_window(ctx: &egui::Context, app: &mut App) {
             });
             ui.small(app.letter_draft.effect.hint());
             ui.separator();
-            ui.strong("Kerning de pares");
-            ui.small("Valor negativo acerca las letras; se suma al kerning de la fuente.");
+            ui.strong( t("Kerning de pares") );
+            ui.small(t("Valor negativo acerca las letras; se suma al kerning de la fuente."));
             let mut remove: Option<usize> = None;
             for (j, (a, b, v)) in app.letter_draft.kerning.iter_mut().enumerate() {
                 ui.horizontal(|ui| {
-                    ui.monospace(format!("{a}{b}"));
+                    ui.monospace(tf("{}{}", &[&format!("{a:}"), &format!("{b:}")]));
                     ui.add(
                         egui::DragValue::new(v)
                             .speed(0.02)
                             .range(-5.0..=5.0)
                             .suffix(" mm"),
                     );
-                    if ui.small_button("Quitar").clicked() {
+                    if ui.small_button( t("Quitar") ).clicked() {
                         remove = Some(j);
                     }
                 });
@@ -9342,16 +9247,16 @@ fn letters_window(ctx: &egui::Context, app: &mut App) {
                 app.letter_draft.kerning.remove(j);
             }
             if app.letter_draft.kerning.is_empty() {
-                ui.small("Sin pares manuales.");
+                ui.small(t("Sin pares manuales."));
             }
             ui.horizontal(|ui| {
-                ui.label("Par:");
+                ui.label( t("Par:") );
                 ui.add(
                     egui::TextEdit::singleline(&mut app.letter_draft.pair_a)
                         .desired_width(30.0)
                         .hint_text("A"),
                 );
-                ui.label("/");
+                ui.label( t("/") );
                 ui.add(
                     egui::TextEdit::singleline(&mut app.letter_draft.pair_b)
                         .desired_width(30.0)
@@ -9363,7 +9268,7 @@ fn letters_window(ctx: &egui::Context, app: &mut App) {
                         .range(-5.0..=5.0)
                         .suffix(" mm"),
                 );
-                if ui.button("Añadir par").clicked() {
+                if ui.button( t("Añadir par") ).clicked() {
                     let a = app.letter_draft.pair_a.chars().next();
                     let b = app.letter_draft.pair_b.chars().next();
                     match (a, b) {
@@ -9374,35 +9279,35 @@ fn letters_window(ctx: &egui::Context, app: &mut App) {
                                 .iter()
                                 .any(|(x, y, _)| *x == a && *y == b)
                             {
-                                app.message = format!("El par «{a}{b}» ya existe");
+                                app.message = tf("El par «{}{}» ya existe", &[&format!("{a:}"), &format!("{b:}")]);
                             } else {
                                 let v = app.letter_draft.pair_value;
                                 app.letter_draft.kerning.push((a, b, v));
                                 app.letter_draft.pair_a.clear();
                                 app.letter_draft.pair_b.clear();
-                                app.message = format!("Par «{a}{b}» añadido ({v:+.2} mm)");
+                                app.message = tf("Par «{}{}» añadido ({} mm)", &[&format!("{a:}"), &format!("{b:}"), &format!("{v:+.2}")]);
                             }
                         }
                         _ => {
-                            app.message = "Escribe una letra en cada casilla del par".into();
+                            app.message = t("Escribe una letra en cada casilla del par").into();
                         }
                     }
                 }
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if ui.button("Aplicar a la selección").clicked() {
+                if ui.button( t("Aplicar a la selección") ).clicked() {
                     app.apply_letter_draft();
                 }
-                if ui.button("Usar en objetos nuevos").clicked() {
+                if ui.button( t("Usar en objetos nuevos") ).clicked() {
                     app.save_letter_defaults();
                 }
-                if ui.button("Recargar de la selección").clicked() {
+                if ui.button( t("Recargar de la selección") ).clicked() {
                     app.load_letter_draft();
                 }
             });
             ui.add_space(4.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -9415,30 +9320,28 @@ fn letters_window(ctx: &egui::Context, app: &mut App) {
 fn sequins_window(ctx: &egui::Context, app: &mut App) {
     let mut open = true;
     let mut close = false;
-    egui::Window::new("Lentejuelas")
+    egui::Window::new( t("Lentejuelas") )
         .open(&mut open)
         .collapsible(false)
         .default_width(440.0)
         .show(ctx, |ui| {
-            ui.label(
-                "Las lentejuelas se simulan con anillos satén y una fijación central. \
+            ui.label( t("Las lentejuelas se simulan con anillos satén y una fijación central. \
                  Los formatos de archivo no llevan comandos de lentejuela: el diseño se \
-                 cose y se exporta como puntadas normales.",
+                 cose y se exporta como puntadas normales.") ,
             );
             ui.add_space(4.0);
             ui.checkbox(
-                &mut app.edit.new_sequin,
-                "Formas nuevas con lentejuelas",
+                &mut app.edit.new_sequin, t("Formas nuevas con lentejuelas") ,
             );
             ui.horizontal(|ui| {
-                ui.label("Diámetro:");
+                ui.label( t("Diámetro:") );
                 ui.add(
                     egui::DragValue::new(&mut app.edit.new_sequin_diameter)
                         .speed(0.1)
                         .range(1.0..=9.0)
                         .suffix(" mm"),
                 );
-                ui.label("Separación:");
+                ui.label( t("Separación:") );
                 ui.add(
                     egui::DragValue::new(&mut app.edit.new_sequin_spacing)
                         .speed(0.05)
@@ -9446,45 +9349,44 @@ fn sequins_window(ctx: &egui::Context, app: &mut App) {
                         .suffix(" mm"),
                 );
             });
-            ui.checkbox(&mut app.edit.new_sequin_tack, "Fijación central (cruz)");
+            ui.checkbox(&mut app.edit.new_sequin_tack, t("Fijación central (cruz)") );
             ui.checkbox(
-                &mut app.edit.new_sequin_flip,
-                "Alternar orientación (voltear)",
+                &mut app.edit.new_sequin_flip, t("Alternar orientación (voltear)") ,
             );
             ui.separator();
             ui.horizontal(|ui| {
                 if ui
-                    .button("Crear forma de lentejuela")
-                    .on_hover_text("Activa el círculo: arrastra en el lienzo para crear el área")
+                    .button(t("Crear forma de lentejuela"))
+                    .on_hover_text( t("Activa el círculo: arrastra en el lienzo para crear el área") )
                     .clicked()
                 {
                     app.edit.new_sequin = true;
                     menus::set_tool(app, Tool::Circle);
                     app.message =
-                        "Lentejuelas: arrastra en el lienzo para crear el área".into();
+                        t("Lentejuelas: arrastra en el lienzo para crear el área").into();
                 }
-                if ui.button("Aplicar a la selección").clicked() {
+                if ui.button( t("Aplicar a la selección") ).clicked() {
                     app.apply_sequins(true);
                 }
-                if ui.button("Quitar de la selección").clicked() {
+                if ui.button( t("Quitar de la selección") ).clicked() {
                     app.apply_sequins(false);
                 }
             });
             ui.horizontal(|ui| {
                 if ui
-                    .button("Crear fijación")
-                    .on_hover_text("Activa la cruz central en las lentejuelas")
+                    .button(t("Crear fijación"))
+                    .on_hover_text( t("Activa la cruz central en las lentejuelas") )
                     .clicked()
                 {
                     app.edit.new_sequin_tack = true;
-                    app.message = "Fijación central activada para lentejuelas".into();
+                    app.message = t("Fijación central activada para lentejuelas").into();
                 }
-                if ui.button("Voltear lentejuelas").clicked() {
+                if ui.button( t("Voltear lentejuelas") ).clicked() {
                     app.flip_sequins();
                 }
             });
             ui.add_space(6.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -9504,10 +9406,10 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
         margin: f32,
         lock_len: f32,
     }
-    const FABRICS: [Fabric; 6] = [
+    let fabrics: [Fabric; 6] = [
         Fabric {
-            name: "Algodón / popelín",
-            note: "Tela estable: satén 0,40 mm, sin base.",
+            name: t("Algodón / popelín"),
+            note: t("Tela estable: satén 0,40 mm, sin base."),
             density: 0.4,
             underlay: false,
             laydown: false,
@@ -9515,8 +9417,8 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
             lock_len: 2.5,
         },
         Fabric {
-            name: "Punto / jersey",
-            note: "Elástica: satén 0,45 mm con underlay para que no se hunda.",
+            name: t("Punto / jersey"),
+            note: t("Elástica: satén 0,45 mm con underlay para que no se hunda."),
             density: 0.45,
             underlay: true,
             laydown: false,
@@ -9524,8 +9426,8 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
             lock_len: 2.5,
         },
         Fabric {
-            name: "Poliéster / deportiva",
-            note: "Resbaladiza: base ligera y remates más largos.",
+            name: t("Poliéster / deportiva"),
+            note: t("Resbaladiza: base ligera y remates más largos."),
             density: 0.5,
             underlay: true,
             laydown: true,
@@ -9533,8 +9435,8 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
             lock_len: 3.0,
         },
         Fabric {
-            name: "Felpa / rizo",
-            note: "Con pelo: puntada de base cruzada y densidad abierta.",
+            name: t("Felpa / rizo"),
+            note: t("Con pelo: puntada de base cruzada y densidad abierta."),
             density: 0.6,
             underlay: true,
             laydown: true,
@@ -9542,8 +9444,8 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
             lock_len: 3.5,
         },
         Fabric {
-            name: "Cuero / ante",
-            note: "Sin base densa; conviene compensar y no perforar de más.",
+            name: t("Cuero / ante"),
+            note: t("Sin base densa; conviene compensar y no perforar de más."),
             density: 0.55,
             underlay: false,
             laydown: false,
@@ -9551,8 +9453,8 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
             lock_len: 2.0,
         },
         Fabric {
-            name: "Toalla / bordado 3D",
-            note: "Máxima base y densidad abierta para que el hilo flote.",
+            name: t("Toalla / bordado 3D"),
+            note: t("Máxima base y densidad abierta para que el hilo flote."),
             density: 0.75,
             underlay: true,
             laydown: true,
@@ -9563,68 +9465,63 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
     let mut apply_sel = false;
     let mut apply_new = false;
-    egui::Window::new("Telas automáticas")
+    egui::Window::new( t("Telas automáticas") )
         .collapsible(false)
         .resizable(false)
         .default_width(400.0)
         .show(ctx, |ui| {
-            ui.label("Elige la tela; la app ajusta densidad, base y compensación:");
-            for (i, f) in FABRICS.iter().enumerate() {
+            ui.label( t("Elige la tela; la app ajusta densidad, base y compensación:") );
+            for (i, f) in fabrics.iter().enumerate() {
                 let selected = app.fabric_idx == i;
                 if ui
                     .selectable_label(
                         selected,
-                        format!("{}  —  {:.2} mm", f.name, f.density),
+                        format!("{}  -  {:.2} mm", t(f.name), f.density),
                     )
                     .clicked()
                 {
                     app.fabric_idx = i;
                 }
             }
-            let f = &FABRICS[app.fabric_idx.min(FABRICS.len() - 1)];
+            let f = &fabrics[app.fabric_idx.min(fabrics.len() - 1)];
             ui.separator();
-            ui.label(f.note);
+            ui.label(t(f.note));
             ui.horizontal(|ui| {
-                ui.label("Densidad:");
-                ui.label(format!("{:.2} mm", f.density));
-                ui.label("Compensación:");
-                ui.label(format!("{:.2} mm", f.margin));
+                ui.label( t("Densidad:") );
+                ui.label(tf("{} mm", &[&format!("{:.2}", f.density)]));
+                ui.label( t("Compensación:") );
+                ui.label(tf("{} mm", &[&format!("{:.2}", f.margin)]));
             });
-            ui.label(format!(
-                "Underlay: {} · Puntada de base: {} · Remate: {:.1} mm",
-                if f.underlay { "sí" } else { "no" },
-                if f.laydown { "sí" } else { "no" },
-                f.lock_len
-            ));
+            ui.label(tf("Underlay: {} · Puntada de base: {} · Remate: {} mm", &[&format!("{:}", if f.underlay { t("sí") } else { t("no") }), &format!("{:}", if f.laydown { t("sí") } else { t("no") }), &format!("{:.1}", f.lock_len)]));
             ui.separator();
             ui.horizontal(|ui| {
                 if ui
-                    .button("Aplicar a la selección")
-                    .on_hover_text("Si no hay selección, se aplica a todo el diseño")
+                    .button(t("Aplicar a la selección"))
+                    .on_hover_text( t("Si no hay selección, se aplica a todo el diseño") )
                     .clicked()
                 {
                     apply_sel = true;
                 }
                 if ui
-                    .button("Usar en objetos nuevos")
-                    .on_hover_text("Cambia los valores por defecto de las próximas puntadas")
+                    .button(t("Usar en objetos nuevos"))
+                    .on_hover_text( t("Cambia los valores por defecto de las próximas puntadas") )
                     .clicked()
                 {
                     apply_new = true;
                 }
             });
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
-    let f = &FABRICS[app.fabric_idx.min(FABRICS.len() - 1)];
+    let f = &fabrics[app.fabric_idx.min(fabrics.len() - 1)];
     if apply_new {
         app.edit.new_density = f.density;
         app.edit.new_underlay = f.underlay;
         app.edit.new_laydown = f.laydown;
         app.edit.new_margin = f.margin;
         app.edit.new_lock_len = f.lock_len;
-        app.message = format!("Tela «{}» aplicada a los objetos nuevos", f.name);
+        app.message = tf("Tela «{}» aplicada a los objetos nuevos", &[&format!("{:}", t(f.name))]);
     }
     if apply_sel {
         let idxs: Vec<usize> = if app.edit.selected.is_empty() {
@@ -9633,7 +9530,7 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
             app.edit.selected.clone()
         };
         if idxs.is_empty() {
-            app.message = "No hay objetos a los que aplicar la tela".into();
+            app.message = t("No hay objetos a los que aplicar la tela").into();
         } else {
             app.edit.snapshot();
             let mut n = 0;
@@ -9651,7 +9548,7 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
                 }
             }
             app.recompile();
-            app.message = format!("Tela «{}» aplicada a {n} objeto(s)", f.name);
+            app.message = tf("Tela «{}» aplicada a {} objeto(s)", &[&format!("{:}", t(f.name)), &format!("{n:}")]);
         }
     }
     if close {
@@ -9661,15 +9558,15 @@ fn fabrics_window(ctx: &egui::Context, app: &mut App) {
 
 fn hoops_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
-    egui::Window::new("Mis bastidores")
+    egui::Window::new( t("Mis bastidores") )
         .collapsible(false)
         .resizable(false)
         .default_width(300.0)
         .show(ctx, |ui| {
-            ui.label("Elige un bastidor para encuadrarlo en el lienzo:");
+            ui.label( t("Elige un bastidor para encuadrarlo en el lienzo:") );
             if ui
-                .button("Elegir automáticamente según el diseño")
-                .on_hover_text("Busca el bastidor más pequeño que contiene el bordado")
+                .button(t("Elegir automáticamente según el diseño"))
+                .on_hover_text( t("Busca el bastidor más pequeño que contiene el bordado") )
                 .clicked()
             {
                 let mut lo = (f32::MAX, f32::MAX);
@@ -9683,17 +9580,17 @@ fn hoops_window(ctx: &egui::Context, app: &mut App) {
                     }
                 }
                 if hi.0 <= lo.0 || hi.1 <= lo.1 {
-                    app.message = "El diseño está vacío: no hay nada que encuadrar".into();
+                    app.message = t("El diseño está vacío: no hay nada que encuadrar").into();
                 } else {
                     let need_w = (hi.0 - lo.0) + 20.0;
                     let need_h = (hi.1 - lo.1) + 20.0;
                     let mut best: Option<(&str, f32, f32)> = None;
                     for (name, w, h) in [
-                        ("Pequeño 100 × 100 mm", 100.0, 100.0),
-                        ("Mediano 130 × 180 mm", 130.0, 180.0),
-                        ("Cuadrado 200 × 200 mm", 200.0, 200.0),
-                        ("Rectangular 260 × 200 mm", 260.0, 200.0),
-                        ("Grande 300 × 400 mm", 300.0, 400.0),
+                        (t("Pequeño 100 × 100 mm"), 100.0, 100.0),
+                        (t("Mediano 130 × 180 mm"), 130.0, 180.0),
+                        (t("Cuadrado 200 × 200 mm"), 200.0, 200.0),
+                        (t("Rectangular 260 × 200 mm"), 260.0, 200.0),
+                        (t("Grande 300 × 400 mm"), 300.0, 400.0),
                     ] {
                         if need_w <= w && need_h <= h {
                             let area = w * h;
@@ -9705,52 +9602,48 @@ fn hoops_window(ctx: &egui::Context, app: &mut App) {
                     if let Some((name, w, h)) = best {
                         app.viewer.hoop = (w, h);
                         app.viewer.fit_hoop();
-                        app.message = format!(
-                            "Bastidor automático: {name} (diseño {:.0} × {:.0} mm)",
-                            hi.0 - lo.0,
-                            hi.1 - lo.1
-                        );
+                        app.message = tf("Bastidor automático: {} (diseño {} × {} mm)", &[&format!("{name:}"), &format!("{:.0}", hi.0 - lo.0), &format!("{:.0}", hi.1 - lo.1)]);
                     } else {
                         app.message =
-                            "El diseño supera el bastidor mayor (300 × 400 mm)".into();
+                            t("El diseño supera el bastidor mayor (300 × 400 mm)").into();
                     }
                 }
             }
             for (name, w, h) in [
-                ("Pequeño 100 × 100 mm", 100.0, 100.0),
-                ("Mediano 130 × 180 mm", 130.0, 180.0),
-                ("Cuadrado 200 × 200 mm", 200.0, 200.0),
-                ("Rectangular 260 × 200 mm", 260.0, 200.0),
-                ("Grande 300 × 400 mm", 300.0, 400.0),
+                (t("Pequeño 100 × 100 mm"), 100.0, 100.0),
+                (t("Mediano 130 × 180 mm"), 130.0, 180.0),
+                (t("Cuadrado 200 × 200 mm"), 200.0, 200.0),
+                (t("Rectangular 260 × 200 mm"), 260.0, 200.0),
+                (t("Grande 300 × 400 mm"), 300.0, 400.0),
             ] {
                 if ui.button(name).clicked() {
                     app.viewer.hoop = (w, h);
                     app.viewer.fit_hoop();
-                    app.message = format!("Bastidor: {} ({w:.0} × {h:.0} mm)", name);
+                    app.message = tf("Bastidor: {} ({} × {} mm)", &[&format!("{:}", name), &format!("{w:.0}"), &format!("{h:.0}")]);
                 }
             }
             ui.separator();
             ui.horizontal(|ui| {
-                ui.label("Personalizado:");
+                ui.label( t("Personalizado:") );
                 ui.add(
                     egui::DragValue::new(&mut app.viewer.hoop.0)
                         .speed(1.0)
                         .range(0.0..=1000.0)
                         .suffix(" mm"),
                 );
-                ui.label("×");
+                ui.label( t("×") );
                 ui.add(
                     egui::DragValue::new(&mut app.viewer.hoop.1)
                         .speed(1.0)
                         .range(0.0..=1000.0)
                         .suffix(" mm"),
                 );
-                if ui.button("Aplicar").clicked() {
+                if ui.button( t("Aplicar") ).clicked() {
                     app.viewer.fit_hoop();
                 }
             });
             ui.add_space(8.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -9817,14 +9710,14 @@ fn clipart_list(ui: &mut egui::Ui, app: &App) -> Option<usize> {
         ui.painter().text(
             Pos2::new(pr.right() + 8.0, rect.center().y),
             Align2::LEFT_CENTER,
-            clip.name,
+            t(clip.name),
             FontId::proportional(13.0),
             app.label_fg(),
         );
         if resp.clicked() {
             picked = Some(i);
         }
-        resp.on_hover_text("Insertar en el centro del bastidor");
+        resp.on_hover_text( t("Insertar en el centro del bastidor") );
     }
     picked
 }
@@ -9852,21 +9745,21 @@ fn add_clipart(app: &mut App, idx: usize) {
     app.edit.objects.push(obj);
     app.edit.selected = vec![app.edit.objects.len() - 1];
     app.recompile();
-    app.message = format!("Arte insertado: {}", clip.name);
+    app.message = tf("Arte insertado: {}", &[&format!("{:}", t(clip.name))]);
 }
 
 /// Carta de hilos reales + paleta integrada de puntadas.
 fn palette_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
     let mut picked: Option<([u8; 3], String)> = None;
-    egui::Window::new("Carta de hilos")
+    egui::Window::new( t("Carta de hilos") )
         .collapsible(false)
         .resizable(true)
         .default_width(540.0)
         .default_height(560.0)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Carta:");
+                ui.label( t("Carta:") );
                 let names: Vec<&str> = app.charts.iter().map(|c| c.name.as_str()).collect();
                 egui::ComboBox::from_id_salt("carta_hilos")
                     .width(180.0)
@@ -9876,22 +9769,22 @@ fn palette_window(ctx: &egui::Context, app: &mut App) {
                             ui.selectable_value(&mut app.chart_idx, i, *n);
                         }
                     });
-                ui.label("Buscar:");
+                ui.label( t("Buscar:") );
                 ui.add(
                     egui::TextEdit::singleline(&mut app.thread_query)
                         .desired_width(120.0)
-                        .hint_text("código o nombre"),
+                        .hint_text(t("código o nombre").to_string()),
                 );
             });
             ui.small(
-                "Colores de pantalla aproximados. Al elegir un hilo se usa la muestra más \
-                 cercana de la paleta de puntadas.",
+                t("Colores de pantalla aproximados. Al elegir un hilo se usa la muestra más \
+                 cercana de la paleta de puntadas."),
             );
             ui.separator();
             if let Some(chart) = app.charts.get(app.chart_idx) {
                 let q = app.thread_query.clone();
                 egui::ScrollArea::vertical()
-                    .id_salt("carta_hilos_scroll")
+                    .id_salt(t("carta_hilos_scroll"))
                     .max_height(430.0)
                     .show(ui, |ui| {
                         egui::Grid::new("hilos_grid")
@@ -9926,25 +9819,25 @@ fn palette_window(ctx: &egui::Context, app: &mut App) {
             if let Some((rgb, label)) = &picked {
                 if let Some(i) = threads::nearest_index(design::DEFAULT_PALETTE, *rgb) {
                     app.edit.color = i;
-                    app.message = format!("{label} -> hilo {} (aprox.)", i + 1);
+                    app.message = tf("{} -> hilo {} (aprox.)", &[&format!("{label:}"), &format!("{:}", i + 1)]);
                 }
             }
             ui.add_space(6.0);
-            ui.label("Paleta integrada de puntadas:");
+            ui.label( t("Paleta integrada de puntadas:") );
             ui.horizontal_wrapped(|ui| {
                 for (i, c) in design::DEFAULT_PALETTE.iter().enumerate() {
                     let color = Color32::from_rgb(c[0], c[1], c[2]);
-                    let btn = egui::Button::new("   ")
+                    let btn = egui::Button::new( t("   ") )
                         .fill(color)
                         .min_size(Vec2::new(28.0, 24.0));
-                    if ui.add(btn).on_hover_text(format!("Hilo {}", i + 1)).clicked() {
+                    if ui.add(btn).on_hover_text(tf("Hilo {}", &[&format!("{:}", i + 1)])).clicked() {
                         app.edit.color = i;
-                        app.message = format!("Color actual: hilo {}", i + 1);
+                        app.message = tf("Color actual: hilo {}", &[&format!("{:}", i + 1)]);
                     }
                 }
             });
             ui.add_space(8.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -9957,16 +9850,16 @@ fn palette_window(ctx: &egui::Context, app: &mut App) {
 fn paste_offset_window(ctx: &egui::Context, app: &mut App) {
     let mut paste = false;
     let mut close = false;
-    egui::Window::new("Pegar con desplazamiento")
+    egui::Window::new( t("Pegar con desplazamiento") )
         .collapsible(false)
         .resizable(false)
         .default_width(260.0)
         .show(ctx, |ui| {
-            ui.label("Desplazamiento del pegado (mm):");
+            ui.label( t("Desplazamiento del pegado (mm):") );
             ui.horizontal(|ui| {
-                ui.label("X:");
+                ui.label( t("X:") );
                 ui.add(egui::DragValue::new(&mut app.paste_dx).speed(0.5));
-                ui.label("Y:");
+                ui.label( t("Y:") );
                 ui.add(egui::DragValue::new(&mut app.paste_dy).speed(0.5));
             });
             ui.add_space(6.0);
@@ -9974,13 +9867,13 @@ fn paste_offset_window(ctx: &egui::Context, app: &mut App) {
                 if ui
                     .add_enabled(
                         !app.edit.clipboard.is_empty(),
-                        egui::Button::new("Pegar"),
+                        egui::Button::new( t("Pegar") ),
                     )
                     .clicked()
                 {
                     paste = true;
                 }
-                if ui.button("Cancelar").clicked() {
+                if ui.button( t("Cancelar") ).clicked() {
                     close = true;
                 }
             });
@@ -9989,9 +9882,9 @@ fn paste_offset_window(ctx: &egui::Context, app: &mut App) {
         let (dx, dy) = (app.paste_dx, app.paste_dy);
         if app.edit.paste_with_offset(dx, dy) {
             app.recompile();
-            app.message = format!("Pegado con desplazamiento ({dx:.1}, {dy:.1}) mm");
+            app.message = tf("Pegado con desplazamiento ({}, {}) mm", &[&format!("{dx:.1}"), &format!("{dy:.1}")]);
         } else {
-            app.message = "El portapapeles está vacío".into();
+            app.message = t("El portapapeles está vacío").into();
         }
         close = true;
     }
@@ -10003,20 +9896,20 @@ fn paste_offset_window(ctx: &egui::Context, app: &mut App) {
 fn transform_window(ctx: &egui::Context, app: &mut App) {
     let mut apply = false;
     let mut close = false;
-    egui::Window::new("Transformar con valores")
+    egui::Window::new( t("Transformar con valores") )
         .collapsible(false)
         .resizable(false)
         .default_width(280.0)
         .show(ctx, |ui| {
-            ui.label("Desplazamiento (mm):");
+            ui.label( t("Desplazamiento (mm):") );
             ui.horizontal(|ui| {
-                ui.label("X:");
+                ui.label( t("X:") );
                 ui.add(egui::DragValue::new(&mut app.xf_dx).speed(0.5));
-                ui.label("Y:");
+                ui.label( t("Y:") );
                 ui.add(egui::DragValue::new(&mut app.xf_dy).speed(0.5));
             });
             ui.horizontal(|ui| {
-                ui.label("Giro:");
+                ui.label( t("Giro:") );
                 ui.add(
                     egui::DragValue::new(&mut app.xf_rot)
                         .speed(1.0)
@@ -10025,7 +9918,7 @@ fn transform_window(ctx: &egui::Context, app: &mut App) {
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("Escala:");
+                ui.label( t("Escala:") );
                 ui.add(
                     egui::DragValue::new(&mut app.xf_scale)
                         .speed(1.0)
@@ -10035,10 +9928,10 @@ fn transform_window(ctx: &egui::Context, app: &mut App) {
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Aplicar").clicked() {
+                if ui.button( t("Aplicar") ).clicked() {
                     apply = true;
                 }
-                if ui.button("Cancelar").clicked() {
+                if ui.button( t("Cancelar") ).clicked() {
                     close = true;
                 }
             });
@@ -10054,7 +9947,7 @@ fn transform_window(ctx: &egui::Context, app: &mut App) {
 
 fn apply_numeric_transform(app: &mut App) {
     let Some((min, max)) = selection_bbox(&app.edit) else {
-        app.message = "Selecciona al menos un objeto".into();
+        app.message = t("Selecciona al menos un objeto").into();
         return;
     };
     let cx = (min.0 + max.0) * 0.5;
@@ -10078,7 +9971,7 @@ fn apply_numeric_transform(app: &mut App) {
         }
     }
     app.recompile();
-    app.message = "Transformación aplicada".into();
+    app.message = t("Transformación aplicada").into();
 }
 
 /// Densidad de puntada para la selección.
@@ -10086,33 +9979,33 @@ fn apply_numeric_transform(app: &mut App) {
 fn compensation_window(ctx: &egui::Context, app: &mut App) {
     let mut apply = false;
     let mut close = false;
-    egui::Window::new("Compensación de tracción")
+    egui::Window::new( t("Compensación de tracción") )
         .collapsible(false)
         .resizable(false)
         .default_width(300.0)
         .show(ctx, |ui| {
-            ui.label("Ajusta el borde del relleno para compensar la tracción del hilo:");
+            ui.label( t("Ajusta el borde del relleno para compensar la tracción del hilo:") );
             ui.add(
                 egui::DragValue::new(&mut app.comp_value)
                     .speed(0.05)
                     .range(-2.0..=2.0)
                     .suffix(" mm"),
             );
-            ui.small("Positivo expande la forma; negativo la encoge. Solo afecta a rellenos.");
-            ui.label("Se aplica a los objetos seleccionados.");
+            ui.small(t("Positivo expande la forma; negativo la encoge. Solo afecta a rellenos."));
+            ui.label( t("Se aplica a los objetos seleccionados.") );
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Aplicar").clicked() {
+                if ui.button( t("Aplicar") ).clicked() {
                     apply = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
         });
     if apply {
         if app.edit.selected.is_empty() {
-            app.message = "Selecciona al menos un objeto".into();
+            app.message = t("Selecciona al menos un objeto").into();
         } else {
             app.edit.snapshot();
             let comp = app.comp_value;
@@ -10127,9 +10020,9 @@ fn compensation_window(ctx: &egui::Context, app: &mut App) {
             }
             app.recompile();
             app.message = if n == 0 {
-                "La compensación solo se aplica a objetos de relleno".into()
+                t("La compensación solo se aplica a objetos de relleno").into()
             } else {
-                format!("Compensación {comp:+.2} mm aplicada a {n} relleno(s)")
+                tf("Compensación {} mm aplicada a {} relleno(s)", &[&format!("{comp:+.2}"), &format!("{n:}")])
             };
         }
     }
@@ -10163,7 +10056,7 @@ fn auto_preview_ui(ui: &mut egui::Ui, app: &mut App) {
         }
     }
     let Some(p) = app.auto_preview.as_ref() else {
-        ui.label("Elige una imagen para ver su vista previa.");
+        ui.label( t("Elige una imagen para ver su vista previa.") );
         return;
     };
     let Some(tex) = p.tex.as_ref() else {
@@ -10231,32 +10124,31 @@ fn auto_preview_ui(ui: &mut egui::Ui, app: &mut App) {
             }
         }
     }
-    ui.small(format!("Vista previa: {name}"));
+    ui.small(tf("Vista previa: {}", &[&format!("{name:}")]));
     ui.checkbox(
-        &mut app.auto_remove_bg,
-        "Quitar fondo (desde los bordes)",
+        &mut app.auto_remove_bg, t("Quitar fondo (desde los bordes)") ,
     );
     if app.auto_remove_bg {
         ui.add(
-            egui::Slider::new(&mut app.auto_bg_tolerance, 0..=96).text("Tolerancia de fondo"),
+            egui::Slider::new(&mut app.auto_bg_tolerance, 0..=96).text(t("Tolerancia de fondo").to_string()),
         );
     }
     ui.small(
-        "Se quita solo el fondo conectado con el borde; los blancos interiores \
+        t("Se quita solo el fondo conectado con el borde; los blancos interiores \
          del dibujo se conservan. Pulsa sobre la vista previa para borrar un \
-         resto de fondo (se borra toda la zona de ese color conectada al clic).",
+         resto de fondo (se borra toda la zona de ese color conectada al clic)."),
     );
     let n = app.auto_preview.as_ref().map(|p| p.clicks.len()).unwrap_or(0);
     if n > 0 {
         ui.horizontal(|ui| {
-            ui.small(format!("Recortes a mano: {n}"));
-            if ui.small_button("Deshacer último").clicked() {
+            ui.small(tf("Recortes a mano: {}", &[&format!("{n:}")]));
+            if ui.small_button( t("Deshacer último") ).clicked() {
                 if let Some(p) = app.auto_preview.as_mut() {
                     p.clicks.pop();
                     p.rev = p.rev.wrapping_add(1);
                 }
             }
-            if ui.small_button("Restablecer recortes").clicked() {
+            if ui.small_button( t("Restablecer recortes") ).clicked() {
                 if let Some(p) = app.auto_preview.as_mut() {
                     p.clicks.clear();
                     p.rev = p.rev.wrapping_add(1);
@@ -10272,24 +10164,24 @@ fn autodigitize_window(ctx: &egui::Context, app: &mut App) {
     let mut pick = false;
     let mut trace = false;
     let mut clear = false;
-    egui::Window::new("Digitalización automática / Diseño inteligente")
+    egui::Window::new( t("Digitalización automática / Diseño inteligente") )
         .collapsible(false)
         .resizable(false)
         .default_width(380.0)
         .show(ctx, |ui| {
-            ui.label("Imagen de origen:");
+            ui.label( t("Imagen de origen:") );
             ui.horizontal(|ui| {
                 let name = app
                     .auto_path
                     .as_ref()
                     .and_then(|p| p.file_name())
                     .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "(ninguna)".into());
+                    .unwrap_or_else(|| t("(ninguna)").into());
                 ui.label(name);
-                if ui.button("Elegir imagen...").clicked() {
+                if ui.button( t("Elegir imagen...") ).clicked() {
                     pick = true;
                 }
-                if app.auto_path.is_some() && ui.small_button("Quitar").clicked() {
+                if app.auto_path.is_some() && ui.small_button( t("Quitar") ).clicked() {
                     clear = true;
                 }
             });
@@ -10298,12 +10190,12 @@ fn autodigitize_window(ctx: &egui::Context, app: &mut App) {
                 auto_preview_ui(ui, app);
             }
             ui.separator();
-            ui.label("Ajustes de trazado:");
+            ui.label( t("Ajustes de trazado:") );
             egui::Grid::new("auto_grid")
                 .num_columns(2)
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
-                    ui.label("Ancho del diseño:");
+                    ui.label( t("Ancho del diseño:") );
                     ui.add(
                         egui::DragValue::new(&mut app.edit.auto_opts.target_w_mm)
                             .range(10.0..=300.0)
@@ -10311,7 +10203,7 @@ fn autodigitize_window(ctx: &egui::Context, app: &mut App) {
                             .suffix(" mm"),
                     );
                     ui.end_row();
-                    ui.label("Área mínima:");
+                    ui.label( t("Área mínima:") );
                     ui.add(
                         egui::DragValue::new(&mut app.edit.auto_opts.min_area_mm2)
                             .range(0.05..=200.0)
@@ -10319,7 +10211,7 @@ fn autodigitize_window(ctx: &egui::Context, app: &mut App) {
                             .suffix(" mm²"),
                     );
                     ui.end_row();
-                    ui.label("Simplificar:");
+                    ui.label( t("Simplificar:") );
                     ui.add(
                         egui::DragValue::new(&mut app.edit.auto_opts.simplify_mm)
                             .range(0.02..=3.0)
@@ -10327,13 +10219,13 @@ fn autodigitize_window(ctx: &egui::Context, app: &mut App) {
                             .suffix(" mm"),
                     );
                     ui.end_row();
-                    ui.label("Umbral de blanco:");
+                    ui.label( t("Umbral de blanco:") );
                     ui.add(egui::Slider::new(
                         &mut app.edit.auto_opts.white_cutoff,
                         180..=254,
                     ));
                     ui.end_row();
-                    ui.label("Transparencia mínima:");
+                    ui.label( t("Transparencia mínima:") );
                     ui.add(egui::Slider::new(
                         &mut app.edit.auto_opts.alpha_cutoff,
                         1..=254,
@@ -10341,31 +10233,30 @@ fn autodigitize_window(ctx: &egui::Context, app: &mut App) {
                     ui.end_row();
                 });
             ui.checkbox(
-                &mut app.edit.auto_opts.keep_holes,
-                "Conservar agujeros interiores",
+                &mut app.edit.auto_opts.keep_holes, t("Conservar agujeros interiores") ,
             );
             ui.small(
-                "Cada zona de color se convierte en un relleno con el hilo más \
-                 cercano de la paleta. Un blanco alto ignora más fondo.",
+                t("Cada zona de color se convierte en un relleno con el hilo más \
+                 cercano de la paleta. Un blanco alto ignora más fondo."),
             );
             ui.separator();
             ui.horizontal(|ui| {
                 if ui
-                    .add_enabled(app.auto_path.is_some(), egui::Button::new("Trazar como rellenos"))
+                    .add_enabled(app.auto_path.is_some(), egui::Button::new( t("Trazar como rellenos") ))
                     .clicked()
                 {
                     trace = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
         });
     if pick {
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Imágenes (PNG, JPG, WebP)", &["png", "jpg", "jpeg", "webp"])
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Diseño inteligente")
+            .add_filter(t("Imágenes (PNG, JPG, WebP)"), &["png", "jpg", "jpeg", "webp"])
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Diseño inteligente"))
             .pick_file()
         {
             app.load_auto_preview(path);
@@ -10400,7 +10291,7 @@ fn photo_preview_ui(ui: &mut egui::Ui, app: &mut App) {
         }
     }
     let Some(p) = app.photo_preview.as_ref() else {
-        ui.label("Elige una foto para ver su vista previa.");
+        ui.label( t("Elige una foto para ver su vista previa.") );
         return;
     };
     let Some(tex) = p.tex.as_ref() else {
@@ -10428,9 +10319,9 @@ fn photo_preview_ui(ui: &mut egui::Ui, app: &mut App) {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    ui.small(format!("Foto: {name}"));
+    ui.small(tf("Foto: {}", &[&format!("{name:}")]));
     if app.photo_shapes > 0 {
-        ui.small(format!("Último análisis: {} forma(s)", app.photo_shapes));
+        ui.small(tf("Último análisis: {} forma(s)", &[&format!("{:}", app.photo_shapes)]));
     }
 }
 
@@ -10441,24 +10332,24 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
     let mut clear = false;
     let mut analyze = false;
     let mut apply = false;
-    egui::Window::new("Foto-bordado (retrato)")
+    egui::Window::new( t("Foto-bordado (retrato)") )
         .collapsible(false)
         .resizable(false)
         .default_width(390.0)
         .show(ctx, |ui| {
-            ui.label("Foto de origen:");
+            ui.label( t("Foto de origen:") );
             ui.horizontal(|ui| {
                 let name = app
                     .photo_path
                     .as_ref()
                     .and_then(|p| p.file_name())
                     .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "(ninguna)".into());
+                    .unwrap_or_else(|| t("(ninguna)").into());
                 ui.label(name);
-                if ui.button("Elegir foto…").clicked() {
+                if ui.button( t("Elegir foto…") ).clicked() {
                     pick = true;
                 }
-                if app.photo_path.is_some() && ui.small_button("Quitar").clicked() {
+                if app.photo_path.is_some() && ui.small_button( t("Quitar") ).clicked() {
                     clear = true;
                 }
             });
@@ -10467,16 +10358,16 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                 photo_preview_ui(ui, app);
             }
             ui.separator();
-            ui.label("Colores y tono:");
+            ui.label( t("Colores y tono:") );
             egui::Grid::new("photo_grid")
                 .num_columns(2)
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
-                    ui.label("Colores:");
+                    ui.label( t("Colores:") );
                     let text = if app.photo_opts.colors < 2 {
-                        "Escala de grises".to_string()
+                        t("Escala de grises").to_string()
                     } else {
-                        format!("{} colores", app.photo_opts.colors)
+                        tf("{} colores", &[&format!("{:}", app.photo_opts.colors)])
                     };
                     egui::ComboBox::from_id_salt("photo_colors")
                         .width(150.0)
@@ -10484,22 +10375,21 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
                                 &mut app.photo_opts.colors,
-                                0,
-                                "Escala de grises",
+                                0, t("Escala de grises") ,
                             );
                             for n in 2..=8 {
                                 ui.selectable_value(
                                     &mut app.photo_opts.colors,
                                     n,
-                                    format!("{n} colores"),
+                                    tf("{} colores", &[&format!("{n:}")]),
                                 );
                             }
                         });
                     ui.end_row();
-                    ui.label("Bandas de luz:");
+                    ui.label( t("Bandas de luz:") );
                     ui.add(egui::Slider::new(&mut app.photo_opts.bands, 1..=4));
                     ui.end_row();
-                    ui.label("Densidad en sombras:");
+                    ui.label( t("Densidad en sombras:") );
                     ui.add(
                         egui::DragValue::new(&mut app.photo_opts.dark_spacing)
                             .range(0.25..=1.6)
@@ -10507,7 +10397,7 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                             .suffix(" mm"),
                     );
                     ui.end_row();
-                    ui.label("Densidad en luces:");
+                    ui.label( t("Densidad en luces:") );
                     ui.add(
                         egui::DragValue::new(&mut app.photo_opts.light_spacing)
                             .range(0.25..=1.6)
@@ -10515,7 +10405,7 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                             .suffix(" mm"),
                     );
                     ui.end_row();
-                    ui.label("Ángulo del relleno:");
+                    ui.label( t("Ángulo del relleno:") );
                     ui.add(
                         egui::DragValue::new(&mut app.photo_opts.angle)
                             .range(-90.0..=90.0)
@@ -10523,7 +10413,7 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                             .suffix("°"),
                     );
                     ui.end_row();
-                    ui.label("Ancho del bordado:");
+                    ui.label( t("Ancho del bordado:") );
                     ui.add(
                         egui::DragValue::new(&mut app.photo_opts.target_w_mm)
                             .range(20.0..=250.0)
@@ -10533,19 +10423,18 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                     ui.end_row();
                 });
             ui.checkbox(
-                &mut app.photo_opts.keep_holes,
-                "Conservar huecos interiores (ojos, fondo)",
+                &mut app.photo_opts.keep_holes, t("Conservar huecos interiores (ojos, fondo)") ,
             );
-            ui.collapsing("Ajustes avanzados", |ui| {
+            ui.collapsing( t("Ajustes avanzados") , |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Área mínima:");
+                    ui.label(t("Área mínima:").to_string());
                     ui.add(
                         egui::DragValue::new(&mut app.photo_opts.min_area_mm2)
                             .range(0.05..=20.0)
                             .speed(0.05)
                             .suffix(" mm²"),
                     );
-                    ui.label("Simplificar:");
+                    ui.label(t("Simplificar:").to_string());
                     ui.add(
                         egui::DragValue::new(&mut app.photo_opts.simplify_mm)
                             .range(0.02..=2.0)
@@ -10554,7 +10443,7 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                     );
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Máximo de formas:");
+                    ui.label(t("Máximo de formas:").to_string());
                     ui.add(
                         egui::DragValue::new(&mut app.photo_opts.max_objects)
                             .range(20..=600)
@@ -10563,17 +10452,16 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                 });
             });
             ui.checkbox(
-                &mut app.edit.keep_graphic_objects,
-                "Conservar los objetos actuales del diseño",
+                &mut app.edit.keep_graphic_objects, t("Conservar los objetos actuales del diseño") ,
             );
             ui.small(
-                "Pocos colores y densidad variable: las zonas oscuras se cosen más \
-                 juntas y las claras más separadas, como un retrato bordado.",
+                t("Pocos colores y densidad variable: las zonas oscuras se cosen más \
+                 juntas y las claras más separadas, como un retrato bordado."),
             );
             ui.separator();
             ui.horizontal(|ui| {
                 if ui
-                    .add_enabled(app.photo_path.is_some(), egui::Button::new("Analizar"))
+                    .add_enabled(app.photo_path.is_some(), egui::Button::new( t("Analizar") ))
                     .clicked()
                 {
                     analyze = true;
@@ -10581,22 +10469,22 @@ fn photo_window(ctx: &egui::Context, app: &mut App) {
                 if ui
                     .add_enabled(
                         app.photo_path.is_some(),
-                        egui::Button::new("Bordar la foto"),
+                        egui::Button::new( t("Bordar la foto") ),
                     )
                     .clicked()
                 {
                     apply = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
         });
     if pick {
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Fotografías (PNG, JPG, WebP)", &["png", "jpg", "jpeg", "webp"])
-            .add_filter("Todos los archivos", &["*"])
-            .set_title("Foto-bordado")
+            .add_filter(t("Fotografías (PNG, JPG, WebP)"), &["png", "jpg", "jpeg", "webp"])
+            .add_filter(t("Todos los archivos"), &["*"])
+            .set_title(t("Foto-bordado"))
             .pick_file()
         {
             app.load_photo_preview(path);
@@ -10632,48 +10520,46 @@ fn sequence_window(ctx: &egui::Context, app: &mut App) {
     let mut by_selection = false;
     let mut nearest = false;
     let mut by_color = false;
-    egui::Window::new("Orden de puntada")
+    egui::Window::new( t("Orden de puntada") )
         .collapsible(false)
         .resizable(true)
         .default_width(440.0)
         .show(ctx, |ui| {
-            ui.label(
-                "La máquina cose la lista de arriba abajo. Cada número del lienzo \
-                 marca la entrada del objeto y la flecha, su sentido.",
+            ui.label( t("La máquina cose la lista de arriba abajo. Cada número del lienzo \
+                 marca la entrada del objeto y la flecha, su sentido.") ,
             );
             ui.checkbox(
-                &mut app.edit.view_stitch_order,
-                "Mostrar números, flechas y saltos en el lienzo",
+                &mut app.edit.view_stitch_order, t("Mostrar números, flechas y saltos en el lienzo") ,
             );
             ui.separator();
             let sel = !app.edit.selected.is_empty();
             ui.horizontal(|ui| {
                 if ui
-                    .add_enabled(sel, egui::Button::new("Subir"))
-                    .on_hover_text("Cose este objeto antes")
+                    .add_enabled(sel, egui::Button::new( t("Subir") ))
+                    .on_hover_text( t("Cose este objeto antes") )
                     .clicked()
                 {
                     move_up = true;
                 }
                 if ui
-                    .add_enabled(sel, egui::Button::new("Bajar"))
-                    .on_hover_text("Cose este objeto después")
+                    .add_enabled(sel, egui::Button::new( t("Bajar") ))
+                    .on_hover_text( t("Cose este objeto después") )
                     .clicked()
                 {
                     move_down = true;
                 }
                 if ui
-                    .add_enabled(sel, egui::Button::new("Al inicio"))
+                    .add_enabled(sel, egui::Button::new( t("Al inicio") ))
                     .clicked()
                 {
                     to_first = true;
                 }
-                if ui.add_enabled(sel, egui::Button::new("Al final")).clicked() {
+                if ui.add_enabled(sel, egui::Button::new( t("Al final") )).clicked() {
                     to_last = true;
                 }
                 if ui
-                    .add_enabled(sel, egui::Button::new("Invertir sentido"))
-                    .on_hover_text("Empieza por el otro extremo del objeto")
+                    .add_enabled(sel, egui::Button::new( t("Invertir sentido") ))
+                    .on_hover_text( t("Empieza por el otro extremo del objeto") )
                     .clicked()
                 {
                     invert = true;
@@ -10681,7 +10567,7 @@ fn sequence_window(ctx: &egui::Context, app: &mut App) {
             });
             ui.add_space(4.0);
             if app.edit.objects.is_empty() {
-                ui.label("El diseño está vacío.");
+                ui.label( t("El diseño está vacío.") );
             } else {
                 egui::ScrollArea::vertical()
                     .max_height(300.0)
@@ -10704,19 +10590,11 @@ fn sequence_window(ctx: &egui::Context, app: &mut App) {
                                     2.0,
                                     Color32::from_rgb(c[0], c[1], c[2]),
                                 );
-                                let label = format!(
-                                    "{:>2}. {} · {} nodo(s)",
-                                    i + 1,
-                                    obj.label(),
-                                    obj.points.len()
-                                );
+                                let label = tf("{}. {} · {} nodo(s)", &[&format!("{:>2}", i + 1), &format!("{:}", obj.label()), &format!("{:}", obj.points.len())]);
                                 if ui.selectable_label(selected, label).clicked() {
                                     pick = Some(i);
                                 }
-                                ui.small(format!(
-                                    "largo {len:.0} mm desde ({:.0}, {:.0})",
-                                    start.0, start.1
-                                ));
+                                ui.small(tf("largo {} mm desde ({}, {})", &[&format!("{len:.0}"), &format!("{:.0}", start.0), &format!("{:.0}", start.1)]));
                             });
                         }
                     });
@@ -10730,44 +10608,38 @@ fn sequence_window(ctx: &egui::Context, app: &mut App) {
                     .iter()
                     .filter(|o| o.points.len() < 2)
                     .count();
-                ui.label(format!(
-                    "{} objeto(s) · {} salto(s) > 12 mm · mayor salto: {:.0} mm · {} vacío(s)",
-                    app.edit.objects.len(),
-                    long,
-                    max,
-                    empty
-                ));
+                ui.label(tf("{} objeto(s) · {} salto(s) > 12 mm · mayor salto: {} mm · {} vacío(s)", &[&format!("{:}", app.edit.objects.len()), &format!("{:}", long), &format!("{:.0}", max), &format!("{:}", empty)]));
                 if long > 0 || empty > 0 {
                     ui.colored_label(
                         Color32::from_rgb(0xB4, 0x6A, 0x00),
-                        "Revisa los saltos largos: acercar el objeto anterior o \
-                         invertir su sentido suele reducir el recorrido.",
+                        t("Revisa los saltos largos: acercar el objeto anterior o \
+                         invertir su sentido suele reducir el recorrido."),
                     );
                 } else {
                     ui.colored_label(
                         Color32::from_rgb(0x2E, 0x7D, 0x32),
-                        "La secuencia no tiene saltos largos ni objetos vacíos.",
+                        t("La secuencia no tiene saltos largos ni objetos vacíos."),
                     );
                 }
             }
             ui.separator();
             ui.horizontal(|ui| {
-                if ui.button("Comprobar").clicked() {
+                if ui.button( t("Comprobar") ).clicked() {
                     check = true;
                 }
                 if ui
-                    .add_enabled(sel, egui::Button::new("Por orden de selección"))
+                    .add_enabled(sel, egui::Button::new( t("Por orden de selección") ))
                     .clicked()
                 {
                     by_selection = true;
                 }
-                if ui.button("Unión más cercana").clicked() {
+                if ui.button( t("Unión más cercana") ).clicked() {
                     nearest = true;
                 }
-                if ui.button("Por color").clicked() {
+                if ui.button( t("Por color") ).clicked() {
                     by_color = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
@@ -10779,9 +10651,9 @@ fn sequence_window(ctx: &egui::Context, app: &mut App) {
         if move_selected_order(&mut app.edit, move_up) {
             app.recompile();
             app.message = if move_up {
-                "Objeto adelantado en la secuencia".into()
+                t("Objeto adelantado en la secuencia").into()
             } else {
-                "Objeto retrasado en la secuencia".into()
+                t("Objeto retrasado en la secuencia").into()
             };
         }
     }
@@ -10789,15 +10661,15 @@ fn sequence_window(ctx: &egui::Context, app: &mut App) {
         if move_selected_to_edge(&mut app.edit, to_last) {
             app.recompile();
             app.message = if to_last {
-                "Objeto movido al final de la secuencia".into()
+                t("Objeto movido al final de la secuencia").into()
             } else {
-                "Objeto movido al inicio de la secuencia".into()
+                t("Objeto movido al inicio de la secuencia").into()
             };
         }
     }
     if invert {
         menus::reverse_selected(app);
-        app.message = "Sentido de costura invertido".into();
+        app.message = t("Sentido de costura invertido").into();
     }
     if by_selection {
         menus::sequence_by_selection(app);
@@ -10819,15 +10691,9 @@ fn sequence_window(ctx: &egui::Context, app: &mut App) {
             .filter(|o| o.points.len() < 2)
             .count();
         app.message = if long == 0 && empty == 0 {
-            format!(
-                "Secuencia correcta: {} objeto(s), sin saltos > 12 mm (mayor {:.0} mm) y sin objetos vacíos",
-                app.edit.objects.len(),
-                max
-            )
+            tf("Secuencia correcta: {} objeto(s), sin saltos > 12 mm (mayor {} mm) y sin objetos vacíos", &[&format!("{:}", app.edit.objects.len()), &format!("{:.0}", max)])
         } else {
-            format!(
-                "Secuencia a revisar: {long} salto(s) > 12 mm (mayor {max:.0} mm) y {empty} objeto(s) vacío(s)"
-            )
+            tf("Secuencia a revisar: {} salto(s) > 12 mm (mayor {} mm) y {} objeto(s) vacío(s)", &[&format!("{long:}"), &format!("{max:.0}"), &format!("{empty:}")])
         };
     }
     if close {
@@ -10846,12 +10712,12 @@ fn offsets_window(ctx: &egui::Context, app: &mut App) {
     }
     let mut action = Action::None;
     let mut close = false;
-    egui::Window::new("Desfases y contornos")
+    egui::Window::new( t("Desfases y contornos") )
         .collapsible(false)
         .resizable(false)
         .default_width(350.0)
         .show(ctx, |ui| {
-            ui.label("Distancia entre contornos y ancho del borde:");
+            ui.label( t("Distancia entre contornos y ancho del borde:") );
             ui.add(
                 egui::DragValue::new(&mut app.edit.offset_dist)
                     .speed(0.1)
@@ -10859,39 +10725,38 @@ fn offsets_window(ctx: &egui::Context, app: &mut App) {
                     .suffix(" mm"),
             );
             ui.horizontal(|ui| {
-                ui.label("Anillos:");
+                ui.label( t("Anillos:") );
                 ui.add(egui::DragValue::new(&mut app.edit.offset_rings).range(1..=8));
-                ui.checkbox(&mut app.edit.offset_inside, "Hacia dentro");
+                ui.checkbox(&mut app.edit.offset_inside, t("Hacia dentro") );
             });
             ui.horizontal(|ui| {
-                ui.label("Pasos de mezcla:");
+                ui.label( t("Pasos de mezcla:") );
                 ui.add(egui::DragValue::new(&mut app.edit.blend_steps).range(1..=10));
             });
             ui.small(
-                "En el lienzo: clic con Desfase, Contorno, Abierto o Borde. \
-                 Los contornos abiertos se desfasan por ambos lados.",
+                t("En el lienzo: clic con Desfase, Contorno, Abierto o Borde. \
+                 Los contornos abiertos se desfasan por ambos lados."),
             );
             ui.separator();
             ui.horizontal(|ui| {
-                if ui.button("Contornos a la selección").clicked() {
+                if ui.button( t("Contornos a la selección") ).clicked() {
                     action = Action::Contours;
                 }
-                if ui.button("Borde satén").clicked() {
+                if ui.button( t("Borde satén") ).clicked() {
                     action = Action::Border;
                 }
             });
             ui.horizontal(|ui| {
                 let can = app.edit.selected.len() >= 2;
                 if ui
-                    .add_enabled(can, egui::Button::new("Mezclar seleccionados"))
-                    .on_hover_text(
-                        "Crea las formas intermedias entre los dos primeros contornos cerrados",
+                    .add_enabled(can, egui::Button::new( t("Mezclar seleccionados") ))
+                    .on_hover_text( t("Crea las formas intermedias entre los dos primeros contornos cerrados") ,
                     )
                     .clicked()
                 {
                     action = Action::Blend;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
@@ -10900,7 +10765,7 @@ fn offsets_window(ctx: &egui::Context, app: &mut App) {
         Action::Contours | Action::Border => {
             let selected = app.edit.selected.clone();
             if selected.is_empty() {
-                app.message = "Selecciona al menos un objeto para desfasar".into();
+                app.message = t("Selecciona al menos un objeto para desfasar").into();
             } else {
                 let d = app.edit.offset_dist.clamp(0.2, 30.0);
                 let rings = app.edit.offset_rings.clamp(1, 8);
@@ -10922,7 +10787,7 @@ fn offsets_window(ctx: &egui::Context, app: &mut App) {
                     created.extend(objs);
                 }
                 if created.is_empty() {
-                    app.message = "No hay contornos que desfasar en la selección".into();
+                    app.message = t("No hay contornos que desfasar en la selección").into();
                 } else {
                     app.edit.snapshot();
                     let first = app.edit.objects.len();
@@ -10931,9 +10796,9 @@ fn offsets_window(ctx: &egui::Context, app: &mut App) {
                     app.edit.selected = (first..first + n).collect();
                     app.recompile();
                     app.message = if border {
-                        format!("Borde satén de {d:.1} mm creado en {n} contorno(s)")
+                        tf("Borde satén de {} mm creado en {} contorno(s)", &[&format!("{d:.1}"), &format!("{n:}")])
                     } else {
-                        format!("{n} contorno(s) de desfase creados")
+                        tf("{} contorno(s) de desfase creados", &[&format!("{n:}")])
                     };
                 }
             }
@@ -10950,17 +10815,16 @@ fn offsets_window(ctx: &egui::Context, app: &mut App) {
 fn lock_window(ctx: &egui::Context, app: &mut App) {
     let mut apply = false;
     let mut close = false;
-    egui::Window::new("Inicio y fin automáticos")
+    egui::Window::new( t("Inicio y fin automáticos") )
         .collapsible(false)
         .resizable(false)
         .default_width(300.0)
         .show(ctx, |ui| {
             ui.checkbox(
-                &mut app.edit.new_auto_lock,
-                "Remate al inicio y al final",
+                &mut app.edit.new_auto_lock, t("Remate al inicio y al final") ,
             );
             ui.horizontal(|ui| {
-                ui.label("Longitud:");
+                ui.label( t("Longitud:") );
                 ui.add(
                     egui::DragValue::new(&mut app.edit.new_lock_len)
                         .speed(0.05)
@@ -10969,15 +10833,15 @@ fn lock_window(ctx: &egui::Context, app: &mut App) {
                 );
             });
             ui.small(
-                "Añade puntadas en cruz que anclan el hilo antes y después de la \
-                 puntada principal. Se aplica a los objetos seleccionados.",
+                t("Añade puntadas en cruz que anclan el hilo antes y después de la \
+                 puntada principal. Se aplica a los objetos seleccionados."),
             );
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Aplicar").clicked() {
+                if ui.button( t("Aplicar") ).clicked() {
                     apply = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
@@ -10987,9 +10851,9 @@ fn lock_window(ctx: &egui::Context, app: &mut App) {
         let len = app.edit.new_lock_len;
         if app.edit.selected.is_empty() {
             app.message = if on {
-                format!("Remate activado para objetos nuevos ({len:.2} mm)")
+                tf("Remate activado para objetos nuevos ({} mm)", &[&format!("{len:.2}")])
             } else {
-                "Remate desactivado para objetos nuevos".into()
+                t("Remate desactivado para objetos nuevos").into()
             };
         } else {
             app.edit.snapshot();
@@ -11003,9 +10867,9 @@ fn lock_window(ctx: &egui::Context, app: &mut App) {
             }
             app.recompile();
             app.message = if on {
-                format!("Remate de {len:.2} mm aplicado a la selección")
+                tf("Remate de {} mm aplicado a la selección", &[&format!("{len:.2}")])
             } else {
-                "Remate desactivado en la selección".into()
+                t("Remate desactivado en la selección").into()
             };
         }
     }
@@ -11018,7 +10882,7 @@ fn lock_window(ctx: &egui::Context, app: &mut App) {
 fn close_document_window(ctx: &egui::Context, app: &mut App) {
     let all = app.pending_close_all;
     let name = if all {
-        format!("{} documento(s)", app.doc_count())
+        tf("{} documento(s)", &[&format!("{:}", app.doc_count())])
     } else {
         app.tab_name(app.pending_close.unwrap_or(app.active_doc))
     };
@@ -11026,9 +10890,9 @@ fn close_document_window(ctx: &egui::Context, app: &mut App) {
     let mut discard = false;
     let mut cancel = false;
     egui::Window::new(if all {
-        "Cerrar todos los documentos"
+        t("Cerrar todos los documentos")
     } else {
-        "Cerrar documento"
+        t("Cerrar documento")
     })
     .collapsible(false)
     .resizable(false)
@@ -11036,27 +10900,27 @@ fn close_document_window(ctx: &egui::Context, app: &mut App) {
     .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
     .show(ctx, |ui| {
         ui.label(if all {
-            "Hay cambios sin guardar en los documentos abiertos.".to_string()
+            t("Hay cambios sin guardar en los documentos abiertos.").to_string()
         } else {
-            format!("«{name}» tiene cambios sin guardar.")
+            tf("«{}» tiene cambios sin guardar.", &[&format!("{name:}")])
         });
         ui.small(if all {
-            "Se cerrarán todos los documentos abiertos."
+            t("Se cerrarán todos los documentos abiertos.")
         } else {
-            "Guarda antes de cerrar para no perder los cambios."
+            t("Guarda antes de cerrar para no perder los cambios.")
         });
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if !all && ui.button("Guardar y cerrar").clicked() {
+            if !all && ui.button( t("Guardar y cerrar") ).clicked() {
                 save = true;
             }
             if ui
-                .button(if all { "Descartar todo" } else { "Descartar" })
+                .button(if all { t("Descartar todo") } else { t("Descartar") })
                 .clicked()
             {
                 discard = true;
             }
-            if ui.button("Cancelar").clicked() {
+            if ui.button( t("Cancelar") ).clicked() {
                 cancel = true;
             }
         });
@@ -11089,32 +10953,32 @@ fn close_document_window(ctx: &egui::Context, app: &mut App) {
 fn density_window(ctx: &egui::Context, app: &mut App) {
     let mut apply = false;
     let mut close = false;
-    egui::Window::new("Densidad de puntada")
+    egui::Window::new( t("Densidad de puntada") )
         .collapsible(false)
         .resizable(false)
         .default_width(260.0)
         .show(ctx, |ui| {
-            ui.label("Separación entre pasadas:");
+            ui.label( t("Separación entre pasadas:") );
             ui.add(
                 egui::DragValue::new(&mut app.edit.new_density)
                     .speed(0.05)
                     .range(0.2..=10.0)
                     .suffix(" mm"),
             );
-            ui.label("Se aplica a los objetos seleccionados.");
+            ui.label( t("Se aplica a los objetos seleccionados.") );
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Aplicar").clicked() {
+                if ui.button( t("Aplicar") ).clicked() {
                     apply = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
         });
     if apply {
         if app.edit.selected.is_empty() {
-            app.message = "Selecciona al menos un objeto".into();
+            app.message = t("Selecciona al menos un objeto").into();
         } else {
             app.edit.snapshot();
             let density = app.edit.new_density;
@@ -11126,7 +10990,7 @@ fn density_window(ctx: &egui::Context, app: &mut App) {
                 }
             }
             app.recompile();
-            app.message = format!("Densidad aplicada: {density:.2} mm");
+            app.message = tf("Densidad aplicada: {} mm", &[&format!("{density:.2}")]);
         }
     }
     if close {
@@ -11138,7 +11002,7 @@ fn density_window(ctx: &egui::Context, app: &mut App) {
 fn angle_window(ctx: &egui::Context, app: &mut App) {
     let mut apply = false;
     let mut close = false;
-    egui::Window::new("Ángulo de puntada")
+    egui::Window::new( t("Ángulo de puntada") )
         .collapsible(false)
         .resizable(false)
         .default_width(240.0)
@@ -11151,17 +11015,17 @@ fn angle_window(ctx: &egui::Context, app: &mut App) {
             );
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Aplicar").clicked() {
+                if ui.button( t("Aplicar") ).clicked() {
                     apply = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
         });
     if apply {
         if app.edit.selected.is_empty() {
-            app.message = "Selecciona al menos un objeto".into();
+            app.message = t("Selecciona al menos un objeto").into();
         } else {
             app.edit.snapshot();
             let angle = app.edit.new_angle;
@@ -11173,7 +11037,7 @@ fn angle_window(ctx: &egui::Context, app: &mut App) {
                 }
             }
             app.recompile();
-            app.message = format!("Ángulo aplicado: {angle:.0}°");
+            app.message = tf("Ángulo aplicado: {}°", &[&format!("{angle:.0}")]);
         }
     }
     if close {
@@ -11185,28 +11049,28 @@ fn angle_window(ctx: &egui::Context, app: &mut App) {
 fn fonts_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
     let mut apply = false;
-    egui::Window::new("Administrar alfabetos")
+    egui::Window::new( t("Administrar alfabetos") )
         .collapsible(false)
         .resizable(false)
         .default_width(320.0)
         .show(ctx, |ui| {
-            ui.label("Fuente para los nuevos textos:");
+            ui.label( t("Fuente para los nuevos textos:") );
             font_combo(ui, "alfabetos_fuente", 220.0, &mut app.edit.new_font);
             if app.edit.new_font >= 3 {
-                ui.small("Tipografía del sistema: se convierte a puntadas al compilar.");
+                ui.small(t("Tipografía del sistema: se convierte a puntadas al compilar."));
             }
             ui.add_space(6.0);
             if ui
                 .add_enabled(
                     !app.edit.selected.is_empty(),
-                    egui::Button::new("Aplicar fuente a los textos seleccionados"),
+                    egui::Button::new( t("Aplicar fuente a los textos seleccionados") ),
                 )
                 .clicked()
             {
                 apply = true;
             }
             ui.add_space(6.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -11224,12 +11088,9 @@ fn fonts_window(ctx: &egui::Context, app: &mut App) {
         }
         if n > 0 {
             app.recompile();
-            app.message = format!(
-                "Fuente {} aplicada a {n} texto(s)",
-                design::font_name(font)
-            );
+            app.message = tf("Fuente {} aplicada a {} texto(s)", &[&format!("{:}", design::font_name(font)), &format!("{n:}")]);
         } else {
-            app.message = "La selección no contiene textos".into();
+            app.message = t("La selección no contiene textos").into();
         }
     }
     if close {
@@ -11241,31 +11102,31 @@ fn fonts_window(ctx: &egui::Context, app: &mut App) {
 fn repeat_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
     let mut apply = false;
-    egui::Window::new("Repeticiones")
+    egui::Window::new( t("Repeticiones") )
         .collapsible(false)
         .resizable(false)
         .default_width(300.0)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Filas:");
+                ui.label( t("Filas:") );
                 ui.add(egui::DragValue::new(&mut app.viewer.repeat_rows).range(1..=20));
-                ui.label("Columnas:");
+                ui.label( t("Columnas:") );
                 ui.add(egui::DragValue::new(&mut app.viewer.repeat_cols).range(1..=20));
             });
             ui.horizontal(|ui| {
-                ui.label("Paso X:");
+                ui.label( t("Paso X:") );
                 ui.add(egui::DragValue::new(&mut app.viewer.repeat_dx).speed(0.5).suffix(" mm"));
-                ui.label("Paso Y:");
+                ui.label( t("Paso Y:") );
                 ui.add(egui::DragValue::new(&mut app.viewer.repeat_dy).speed(0.5).suffix(" mm"));
             });
-            ui.checkbox(&mut app.viewer.show_repeats, "Mostrar copias fantasma en el lienzo");
-            ui.label("Se repite la selección; si no hay selección, todo el diseño.");
+            ui.checkbox(&mut app.viewer.show_repeats, t("Mostrar copias fantasma en el lienzo") );
+            ui.label( t("Se repite la selección; si no hay selección, todo el diseño.") );
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if ui.button("Aplicar").clicked() {
+                if ui.button( t("Aplicar") ).clicked() {
                     apply = true;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
@@ -11281,7 +11142,7 @@ fn repeat_window(ctx: &egui::Context, app: &mut App) {
                 .collect()
         };
         if base.is_empty() {
-            app.message = "No hay objetos que repetir".into();
+            app.message = t("No hay objetos que repetir").into();
         } else {
             let (rows, cols) = (
                 app.viewer.repeat_rows.max(1),
@@ -11307,7 +11168,7 @@ fn repeat_window(ctx: &egui::Context, app: &mut App) {
             }
             app.edit.selected = (start..start + added).collect();
             app.recompile();
-            app.message = format!("{added} copia(s) creadas en {rows}×{cols}");
+            app.message = tf("{} copia(s) creadas en {}×{}", &[&format!("{added:}"), &format!("{rows:}"), &format!("{cols:}")]);
         }
         close = true;
     }
@@ -11324,12 +11185,12 @@ fn monogram_window(ctx: &egui::Context, app: &mut App) {
     };
     let mut create = false;
     let mut close = false;
-    egui::Window::new("Monograma")
+    egui::Window::new( t("Monograma") )
         .collapsible(false)
         .resizable(false)
         .default_width(320.0)
         .show(ctx, |ui| {
-            ui.label("Iniciales (1 a 3 letras):");
+            ui.label( t("Iniciales (1 a 3 letras):") );
             ui.add(
                 egui::TextEdit::singleline(&mut app.monogram_text)
                     .desired_width(90.0)
@@ -11337,19 +11198,19 @@ fn monogram_window(ctx: &egui::Context, app: &mut App) {
             );
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                ui.label("Marco:");
+                ui.label( t("Marco:") );
                 egui::ComboBox::from_id_salt("mono_dialogo_marco")
                     .width(120.0)
                     .selected_text(
-                        design::MONOGRAM_FRAME_NAMES
-                            [app.edit.new_mono_frame % design::MONOGRAM_FRAME_NAMES.len()],
+                        t(design::MONOGRAM_FRAME_NAMES
+                            [app.edit.new_mono_frame % design::MONOGRAM_FRAME_NAMES.len()]),
                     )
                     .show_ui(ui, |ui| {
                         for (i, name) in design::MONOGRAM_FRAME_NAMES.iter().enumerate() {
-                            ui.selectable_value(&mut app.edit.new_mono_frame, i, *name);
+                            ui.selectable_value(&mut app.edit.new_mono_frame, i, t(*name));
                         }
                     });
-                ui.label("Borde:");
+                ui.label( t("Borde:") );
                 ui.add(
                     egui::DragValue::new(&mut app.edit.new_mono_border)
                         .speed(0.1)
@@ -11358,20 +11219,20 @@ fn monogram_window(ctx: &egui::Context, app: &mut App) {
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("Altura:");
+                ui.label( t("Altura:") );
                 ui.add(
                     egui::DragValue::new(&mut app.edit.new_size)
                         .speed(0.5)
                         .range(5.0..=60.0)
                         .suffix(" mm"),
                 );
-                ui.label("Fuente:");
+                ui.label( t("Fuente:") );
                 font_combo(ui, "mono_dialogo_fuente", 130.0, &mut app.edit.new_font);
             });
             ui.horizontal(|ui| {
-                ui.checkbox(&mut app.edit.new_letter_satin, "Letras satén");
+                ui.checkbox(&mut app.edit.new_letter_satin, t("Letras satén") );
                 if app.edit.new_letter_satin {
-                    ui.label("Ancho:");
+                    ui.label( t("Ancho:") );
                     ui.add(
                         egui::DragValue::new(&mut app.edit.new_width)
                             .speed(0.2)
@@ -11382,10 +11243,10 @@ fn monogram_window(ctx: &egui::Context, app: &mut App) {
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if ui.button("Bordar").clicked() && !app.monogram_text.trim().is_empty() {
+                if ui.button( t("Bordar") ).clicked() && !app.monogram_text.trim().is_empty() {
                     create = true;
                 }
-                if ui.button("Cancelar").clicked() {
+                if ui.button( t("Cancelar") ).clicked() {
                     close = true;
                 }
             });
@@ -11427,7 +11288,7 @@ fn monogram_window(ctx: &egui::Context, app: &mut App) {
         app.edit.selected = (start..start + n).collect();
         app.edit.monogram_at = None;
         app.recompile();
-        app.message = format!("Monograma colocado ({n} objeto(s), grupo {gid})");
+        app.message = tf("Monograma colocado ({} objeto(s), grupo {})", &[&format!("{n:}"), &format!("{gid:}")]);
     } else if close {
         app.edit.monogram_at = None;
     }
@@ -11440,21 +11301,21 @@ fn team_names_window(ctx: &egui::Context, app: &mut App) {
     };
     let mut create = false;
     let mut close = false;
-    egui::Window::new("Nombres de equipo")
+    egui::Window::new( t("Nombres de equipo") )
         .collapsible(false)
         .resizable(true)
         .default_width(340.0)
         .show(ctx, |ui| {
-            ui.label("Nombres (uno por línea):");
+            ui.label( t("Nombres (uno por línea):") );
             ui.add(
                 egui::TextEdit::multiline(&mut app.team_names)
                     .desired_width(250.0)
                     .desired_rows(5),
             );
             ui.horizontal(|ui| {
-                ui.label("Columnas:");
+                ui.label( t("Columnas:") );
                 ui.add(egui::DragValue::new(&mut app.edit.new_team_cols).range(1..=6));
-                ui.label("Altura:");
+                ui.label( t("Altura:") );
                 ui.add(
                     egui::DragValue::new(&mut app.edit.new_size)
                         .speed(0.5)
@@ -11463,14 +11324,14 @@ fn team_names_window(ctx: &egui::Context, app: &mut App) {
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("Paso filas:");
+                ui.label( t("Paso filas:") );
                 ui.add(
                     egui::DragValue::new(&mut app.edit.new_team_row_gap)
                         .speed(0.5)
                         .range(0.0..=30.0)
                         .suffix(" mm"),
                 );
-                ui.label("Paso cols:");
+                ui.label( t("Paso cols:") );
                 ui.add(
                     egui::DragValue::new(&mut app.edit.new_team_col_gap)
                         .speed(0.5)
@@ -11479,16 +11340,16 @@ fn team_names_window(ctx: &egui::Context, app: &mut App) {
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("Fuente:");
-                font_combo(ui, "equipos_dialogo_fuente", 130.0, &mut app.edit.new_font);
-                ui.checkbox(&mut app.edit.new_letter_satin, "Letras satén");
+                ui.label( t("Fuente:") );
+                font_combo(ui, t("equipos_dialogo_fuente"), 130.0, &mut app.edit.new_font);
+                ui.checkbox(&mut app.edit.new_letter_satin, t("Letras satén") );
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if ui.button("Crear equipo").clicked() && !app.team_names.trim().is_empty() {
+                if ui.button( t("Crear equipo") ).clicked() && !app.team_names.trim().is_empty() {
                     create = true;
                 }
-                if ui.button("Cancelar").clicked() {
+                if ui.button( t("Cancelar") ).clicked() {
                     close = true;
                 }
             });
@@ -11523,7 +11384,7 @@ fn team_names_window(ctx: &egui::Context, app: &mut App) {
         app.edit.selected = (start..start + n).collect();
         app.edit.team_at = None;
         app.recompile();
-        app.message = format!("Equipo colocado: {n} nombre(s), grupo {gid}");
+        app.message = tf("Equipo colocado: {} nombre(s), grupo {}", &[&format!("{n:}"), &format!("{gid:}")]);
     } else if close {
         app.edit.team_at = None;
     }
@@ -11534,7 +11395,7 @@ fn styles_window(ctx: &egui::Context, app: &mut App) {    let mut close = false;
     let mut save = false;
     let mut apply: Option<usize> = None;
     let mut remove: Option<usize> = None;
-    egui::Window::new("Administrar estilos")
+    egui::Window::new( t("Administrar estilos") )
         .collapsible(false)
         .resizable(false)
         .default_width(340.0)
@@ -11542,7 +11403,7 @@ fn styles_window(ctx: &egui::Context, app: &mut App) {    let mut close = false;
             if ui
                 .add_enabled(
                     !app.edit.selected.is_empty(),
-                    egui::Button::new("Guardar propiedades de la selección"),
+                    egui::Button::new( t("Guardar propiedades de la selección") ),
                 )
                 .clicked()
             {
@@ -11550,21 +11411,21 @@ fn styles_window(ctx: &egui::Context, app: &mut App) {    let mut close = false;
             }
             ui.separator();
             if app.saved_styles.is_empty() {
-                ui.label("Todavía no hay estilos guardados.");
+                ui.label( t("Todavía no hay estilos guardados.") );
             }
             for (i, (name, _style)) in app.saved_styles.iter().enumerate() {
                 ui.horizontal(|ui| {
                     ui.label(name);
-                    if ui.small_button("Aplicar").clicked() {
+                    if ui.small_button( t("Aplicar") ).clicked() {
                         apply = Some(i);
                     }
-                    if ui.small_button("Eliminar").clicked() {
+                    if ui.small_button( t("Eliminar") ).clicked() {
                         remove = Some(i);
                     }
                 });
             }
             ui.add_space(8.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -11576,15 +11437,15 @@ fn styles_window(ctx: &egui::Context, app: &mut App) {    let mut close = false;
             .and_then(|&i| app.edit.objects.get(i))
             .map(ObjStyle::from_object);
         if let Some(style) = style {
-            let name = format!("Estilo {}", app.saved_styles.len() + 1);
+            let name = tf("Estilo {}", &[&format!("{:}", app.saved_styles.len() + 1)]);
             app.saved_styles.push((name.clone(), style));
-            app.message = format!("{name} guardado");
+            app.message = tf("{} guardado", &[&format!("{name:}")]);
         }
     }
     if let Some(i) = apply {
         if let Some((name, style)) = app.saved_styles.get(i).cloned() {
             app.apply_style(style);
-            app.message = format!("Estilo aplicado: {name}");
+            app.message = tf("Estilo aplicado: {}", &[&format!("{name:}")]);
         }
     }
     if let Some(i) = remove {
@@ -11601,56 +11462,55 @@ fn styles_window(ctx: &egui::Context, app: &mut App) {    let mut close = false;
 /// Ventana «Dividir en varios bastidores».
 fn split_window(ctx: &egui::Context, app: &mut App) {
     let mut open = app.show_split;
-    egui::Window::new("Dividir en varios bastidores")
+    egui::Window::new( t("Dividir en varios bastidores") )
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
         .default_width(420.0)
         .show(ctx, |ui| {
-            ui.label(
-                "Parte el diseño en piezas que quepan en el bastidor, con un \
-                 margen de solape para alinear la costura.",
+            ui.label( t("Parte el diseño en piezas que quepan en el bastidor, con un \
+                 margen de solape para alinear la costura.") ,
             );
             ui.horizontal(|ui| {
-                ui.label("Bastidor:");
+                ui.label( t("Bastidor:") );
                 ui.add(
                     egui::DragValue::new(&mut app.split_hoop.0)
                         .range(20.0..=500.0)
                         .speed(1.0)
                         .suffix(" mm"),
                 );
-                ui.label("×");
+                ui.label( t("×") );
                 ui.add(
                     egui::DragValue::new(&mut app.split_hoop.1)
                         .range(20.0..=500.0)
                         .speed(1.0)
                         .suffix(" mm"),
                 );
-                if ui.small_button("Usar el del lienzo").clicked() {
+                if ui.small_button( t("Usar el del lienzo") ).clicked() {
                     app.split_hoop = app.viewer.hoop;
                 }
             });
             ui.add(
                 egui::Slider::new(&mut app.split_overlap, 0.0..=50.0)
-                    .text("Solape entre piezas")
+                    .text(t("Solape entre piezas").to_string())
                     .suffix(" mm"),
             );
             ui.horizontal(|ui| {
-                ui.label("Nombres:");
+                ui.label( t("Nombres:") );
                 ui.add(
                     egui::TextEdit::singleline(&mut app.split_pattern)
                         .desired_width(180.0),
                 );
-                ui.small("({nombre} {fila} {col} {n} {fecha})");
+                ui.small(t("({nombre} {fila} {col} {n} {fecha})"));
             });
             ui.horizontal(|ui| {
-                if ui.button("Calcular piezas").clicked() {
+                if ui.button( t("Calcular piezas") ).clicked() {
                     app.compute_split_pieces();
                 }
                 if ui
                     .add_enabled(
                         !app.split_pieces.is_empty(),
-                        egui::Button::new("Crear pestañas"),
+                        egui::Button::new( t("Crear pestañas") ),
                     )
                     .clicked()
                 {
@@ -11659,7 +11519,7 @@ fn split_window(ctx: &egui::Context, app: &mut App) {
                 if ui
                     .add_enabled(
                         !app.split_pieces.is_empty(),
-                        egui::Button::new("Exportar piezas..."),
+                        egui::Button::new( t("Exportar piezas...") ),
                     )
                     .clicked()
                 {
@@ -11668,14 +11528,9 @@ fn split_window(ctx: &egui::Context, app: &mut App) {
             });
             ui.separator();
             if let Some(cells) = app.split_cells {
-                ui.label(format!(
-                    "{} pieza(s): {} columna(s) × {} fila(s)",
-                    app.split_pieces.len(),
-                    cells.cols,
-                    cells.rows
-                ));
+                ui.label(tf("{} pieza(s): {} columna(s) × {} fila(s)", &[&format!("{:}", app.split_pieces.len()), &format!("{:}", cells.cols), &format!("{:}", cells.rows)]));
             } else {
-                ui.label("Pulsa «Calcular piezas» para ver la división.");
+                ui.label( t("Pulsa «Calcular piezas» para ver la división.") );
             }
             // Miniaturas de la rejilla.
             let (rect, _) = ui.allocate_exact_size(
@@ -11767,21 +11622,20 @@ fn split_window(ctx: &egui::Context, app: &mut App) {
 /// Ventana «Conversión por lotes».
 fn batch_window(ctx: &egui::Context, app: &mut App) {
     let mut open = app.show_batch;
-    egui::Window::new("Conversión por lotes")
+    egui::Window::new( t("Conversión por lotes") )
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
         .default_width(480.0)
         .show(ctx, |ui| {
-            ui.label(
-                "Convierte muchos archivos de una vez, con nombres automáticos y \
-                 división opcional por bastidor.",
+            ui.label( t("Convierte muchos archivos de una vez, con nombres automáticos y \
+                 división opcional por bastidor.") ,
             );
             ui.horizontal(|ui| {
-                if ui.button("Añadir archivos...").clicked() {
+                if ui.button( t("Añadir archivos...") ).clicked() {
                     if let Some(files) = rfd::FileDialog::new()
                         .add_filter(
-                            "Bordados",
+                            t("Bordados"),
                             &[
                                 "dst", "exp", "pes", "pec", "jef", "vp3", "xxx", "hus", "sew",
                                 "pcs", "u01", "shv", "jpx",
@@ -11796,7 +11650,7 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                         }
                     }
                 }
-                if ui.button("Añadir carpeta...").clicked() {
+                if ui.button( t("Añadir carpeta...") ).clicked() {
                     if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                         if let Ok(rd) = std::fs::read_dir(&dir) {
                             let mut found: Vec<std::path::PathBuf> = rd
@@ -11825,7 +11679,7 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                     }
                 }
                 if ui
-                    .add_enabled(!app.batch_inputs.is_empty(), egui::Button::new("Vaciar lista"))
+                    .add_enabled(!app.batch_inputs.is_empty(), egui::Button::new( t("Vaciar lista") ))
                     .clicked()
                 {
                     app.batch_inputs.clear();
@@ -11836,7 +11690,7 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     if app.batch_inputs.is_empty() {
-                        ui.small("Sin archivos. Añade uno o varios, o una carpeta entera.");
+                        ui.small(t("Sin archivos. Añade uno o varios, o una carpeta entera."));
                     }
                     let mut remove = None;
                     for (i, f) in app.batch_inputs.iter().enumerate() {
@@ -11845,7 +11699,7 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                                 .file_name()
                                 .map(|n| n.to_string_lossy().into_owned())
                                 .unwrap_or_default();
-                            if ui.small_button("✕").clicked() {
+                            if ui.small_button( t("✕") ).clicked() {
                                 remove = Some(i);
                             }
                             ui.small(name);
@@ -11856,7 +11710,7 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                     }
                 });
             ui.horizontal(|ui| {
-                if ui.button("Carpeta de salida...").clicked() {
+                if ui.button( t("Carpeta de salida...") ).clicked() {
                     if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                         app.batch_output = Some(dir);
                     }
@@ -11865,11 +11719,11 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                     app.batch_output
                         .as_ref()
                         .map(|p| p.display().to_string())
-                        .unwrap_or_else(|| "(ninguna)".into()),
+                        .unwrap_or_else(|| t("(ninguna)").into()),
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("Formato:");
+                ui.label( t("Formato:") );
                 egui::ComboBox::from_id_salt("batch_format")
                     .selected_text(app.batch_format.clone())
                     .show_ui(ui, |ui| {
@@ -11877,23 +11731,23 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                             ui.selectable_value(&mut app.batch_format, (*f).to_string(), *f);
                         }
                     });
-                ui.label("Nombres:");
+                ui.label( t("Nombres:") );
                 ui.add(
                     egui::TextEdit::singleline(&mut app.batch_pattern)
                         .desired_width(150.0),
                 );
             });
-            ui.small("{nombre} · {n} · {nn} · {fila} · {col} · {formato} · {fecha}");
-            ui.checkbox(&mut app.batch_split, "Dividir por bastidor");
+            ui.small(t("{nombre} · {n} · {nn} · {fila} · {col} · {formato} · {fecha}"));
+            ui.checkbox(&mut app.batch_split, t("Dividir por bastidor") );
             if app.batch_split {
                 ui.horizontal(|ui| {
-                    ui.label("Bastidor:");
+                    ui.label( t("Bastidor:") );
                     ui.add(
                         egui::DragValue::new(&mut app.batch_hoop.0)
                             .range(20.0..=500.0)
                             .suffix(" mm"),
                     );
-                    ui.label("×");
+                    ui.label( t("×") );
                     ui.add(
                         egui::DragValue::new(&mut app.batch_hoop.1)
                             .range(20.0..=500.0)
@@ -11902,7 +11756,7 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                     ui.add(
                         egui::DragValue::new(&mut app.batch_overlap)
                             .range(0.0..=50.0)
-                            .suffix(" mm de solape"),
+                            .suffix(format!(" {}", t("mm de solape"))),
                     );
                 });
             }
@@ -11911,7 +11765,7 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                 && !app.batch_running;
             ui.horizontal(|ui| {
                 if ui
-                    .add_enabled(ready, egui::Button::new("Convertir"))
+                    .add_enabled(ready, egui::Button::new( t("Convertir") ))
                     .clicked()
                 {
                     app.start_batch();
@@ -11920,7 +11774,7 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
                     ui.spinner();
                 }
                 if let Some(dir) = app.batch_output.clone() {
-                    if ui.button("Abrir carpeta").clicked() {
+                    if ui.button( t("Abrir carpeta") ).clicked() {
                         let _ = std::process::Command::new("explorer").arg(&dir).spawn();
                     }
                 }
@@ -11947,42 +11801,42 @@ fn batch_window(ctx: &egui::Context, app: &mut App) {
 
 fn vista3d_window(ctx: &egui::Context, app: &mut App) {
     let mut open = app.show_3d;
-    egui::Window::new("Vista 3D (prenda)")
+    egui::Window::new( t("Vista 3D (prenda)") )
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
         .default_width(600.0)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                egui::ComboBox::from_label("Prenda")
+                egui::ComboBox::from_label( t("Prenda") )
                     .selected_text(app.view3d.fabric.label())
                     .show_ui(ui, |ui| {
                         for f in preview3d::Fabric::ALL {
                             ui.selectable_value(&mut app.view3d.fabric, f, f.label());
                         }
                     });
-                ui.checkbox(&mut app.view3d.show_fabric, "Mostrar prenda");
-                ui.checkbox(&mut app.view3d.spin, "Girar solo");
+                ui.checkbox(&mut app.view3d.show_fabric, t("Mostrar prenda") );
+                ui.checkbox(&mut app.view3d.spin, t("Girar solo") );
             });
             ui.horizontal(|ui| {
                 ui.add(
                     egui::Slider::new(&mut app.view3d.relief, 0.0..=2.5)
-                        .text("Volumen del hilo"),
+                        .text(t("Volumen del hilo").to_string()),
                 );
                 ui.add(
                     egui::Slider::new(&mut app.view3d.zoom, 0.3..=4.0)
-                        .text("Zoom")
+                        .text(t("Zoom").to_string())
                         .logarithmic(true),
                 );
-                if ui.button("Centrar vista").clicked() {
+                if ui.button( t("Centrar vista") ).clicked() {
                     app.view3d.reset();
                 }
             });
             ui.separator();
             preview3d::draw(ui, app.design.as_ref(), &mut app.view3d);
             ui.small(
-                "Arrastra con el ratón para girar la vista y usa la rueda para acercar. \
-                 El volumen es una exageración del relieve real del hilo.",
+                t("Arrastra con el ratón para girar la vista y usa la rueda para acercar. \
+                 El volumen es una exageración del relieve real del hilo."),
             );
         });
     app.show_3d = open;
@@ -11995,28 +11849,27 @@ fn function_window(ctx: &egui::Context, app: &mut App) {
     let editing = app.function_editing;
     let mut close = false;
     let mut apply = false;
-    egui::Window::new(if editing { "Editar función" } else { "Insertar función" })
+    egui::Window::new(if editing { t("Editar función") } else { t("Insertar función") })
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
-            ui.label(
-                "La función se ejecuta justo antes de esa puntada; el total la coloca al final.",
+            ui.label( t("La función se ejecuta justo antes de esa puntada; el total la coloca al final.") ,
             );
             ui.horizontal(|ui| {
-                ui.label("Puntada:");
+                ui.label( t("Puntada:") );
                 ui.add(egui::DragValue::new(&mut index).range(0..=max).speed(1.0));
-                ui.label(format!("de {max}"));
+                ui.label(tf("de {}", &[&format!("{max:}")]));
             });
             ui.horizontal(|ui| {
-                ui.label("Tipo:");
-                ui.radio_value(&mut kind, 0, "Parada");
-                ui.radio_value(&mut kind, 1, "Recorte");
+                ui.label( t("Tipo:") );
+                ui.radio_value(&mut kind, 0, t("Parada") );
+                ui.radio_value(&mut kind, 1, t("Recorte") );
             });
             ui.horizontal(|ui| {
-                if ui.button("Aplicar").clicked() {
+                if ui.button( t("Aplicar") ).clicked() {
                     apply = true;
                 }
-                if ui.button("Cancelar").clicked() {
+                if ui.button( t("Cancelar") ).clicked() {
                     close = true;
                 }
             });
@@ -12036,9 +11889,9 @@ fn function_window(ctx: &egui::Context, app: &mut App) {
             } else {
                 d.insert_function(mark);
             }
-            app.message = format!("{} en la puntada {}", mark.kind.label(), mark.index);
+            app.message = tf("{} en la puntada {}", &[&format!("{:}", mark.kind.label()), &format!("{:}", mark.index)]);
         } else {
-            app.message = "No hay diseño".into();
+            app.message = t("No hay diseño").into();
         }
         close = true;
     }
@@ -12050,15 +11903,14 @@ fn function_window(ctx: &egui::Context, app: &mut App) {
 fn calibration_window(ctx: &egui::Context, app: &mut App) {
     let mut ppmm = app.calib_ppmm;
     let mut close = false;
-    egui::Window::new("Calibrar pantalla")
+    egui::Window::new( t("Calibrar pantalla") )
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
-            ui.label(
-                "Ajusta el valor hasta que la regla mida 100 mm reales sobre tu monitor.",
+            ui.label( t("Ajusta el valor hasta que la regla mida 100 mm reales sobre tu monitor.") ,
             );
             ui.horizontal(|ui| {
-                ui.label("Puntos por mm:");
+                ui.label( t("Puntos por mm:") );
                 ui.add(
                     egui::DragValue::new(&mut ppmm)
                         .range(1.0..=12.0)
@@ -12100,10 +11952,10 @@ fn calibration_window(ctx: &egui::Context, app: &mut App) {
                 azul,
             );
             ui.horizontal(|ui| {
-                if ui.button("1:1 (96 ppp)").clicked() {
+                if ui.button( t("1:1 (96 ppp)") ).clicked() {
                     ppmm = 96.0 / 25.4;
                 }
-                if ui.button("Cerrar").clicked() {
+                if ui.button( t("Cerrar") ).clicked() {
                     close = true;
                 }
             });
@@ -12120,27 +11972,27 @@ fn scanner_window(ctx: &egui::Context, app: &mut App) {
     let mut source = app.scanner_source.min(2);
     let mut close = false;
     let mut save = false;
-    egui::Window::new("Configuración de escáner")
+    egui::Window::new( t("Configuración de escáner") )
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
-            ui.label("Origen de las imágenes escaneadas (TWAIN/WIA):");
+            ui.label( t("Origen de las imágenes escaneadas (TWAIN/WIA):") );
             ui.horizontal(|ui| {
-                ui.label("Nombre:");
+                ui.label( t("Nombre:") );
                 ui.text_edit_singleline(&mut name);
             });
             ui.horizontal(|ui| {
-                ui.label("Resolución:");
+                ui.label( t("Resolución:") );
                 ui.add(
                     egui::DragValue::new(&mut dpi)
                         .range(75..=1200)
                         .speed(25.0)
-                        .suffix(" ppp"),
+                        .suffix(format!(" {}", t("ppp"))),
                 );
             });
-            let fuentes = ["Cristal", "Alimentador", "Cama plana"];
+            let fuentes = [t("Cristal"), t("Alimentador"), t("Cama plana")];
             ui.horizontal(|ui| {
-                ui.label("Fuente:");
+                ui.label( t("Fuente:") );
                 egui::ComboBox::from_id_salt("scanner_source")
                     .selected_text(fuentes[source])
                     .show_ui(ui, |ui| {
@@ -12149,12 +12001,12 @@ fn scanner_window(ctx: &egui::Context, app: &mut App) {
                         }
                     });
             });
-            ui.small("Se usa al importar una imagen con Gráficos → Escanear gráfico.");
+            ui.small(t("Se usa al importar una imagen con Gráficos → Escanear gráfico."));
             ui.horizontal(|ui| {
-                if ui.button("Guardar").clicked() {
+                if ui.button( t("Guardar") ).clicked() {
                     save = true;
                 }
-                if ui.button("Cancelar").clicked() {
+                if ui.button( t("Cancelar") ).clicked() {
                     close = true;
                 }
             });
@@ -12163,12 +12015,7 @@ fn scanner_window(ctx: &egui::Context, app: &mut App) {
         app.scanner_name = name;
         app.scanner_dpi = dpi;
         app.scanner_source = source;
-        app.message = format!(
-            "Escáner configurado: {} · {} ppp · {}",
-            app.scanner_name,
-            app.scanner_dpi,
-            ["Cristal", "Alimentador", "Cama plana"][app.scanner_source.min(2)]
-        );
+        app.message = tf("Escáner configurado: {} · {} ppp · {}", &[&format!("{:}", app.scanner_name), &format!("{:}", app.scanner_dpi), &format!("{:}", [t("Cristal").to_string(), t("Alimentador").to_string(), t("Cama plana").to_string()][app.scanner_source.min(2)])]);
         close = true;
     }
     if close {
@@ -12185,34 +12032,34 @@ fn windows_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
     let mut switch = None;
     let mut cerrar = None;
-    egui::Window::new("Más ventanas")
+    egui::Window::new( t("Más ventanas") )
         .collapsible(false)
         .resizable(true)
         .default_width(420.0)
         .show(ctx, |ui| {
-            ui.label(format!("{count} documento(s) abierto(s):"));
+            ui.label(tf("{} documento(s) abierto(s):", &[&format!("{count:}")]));
             ui.separator();
             for (i, (name, dirty)) in entries.iter().enumerate() {
                 ui.horizontal(|ui| {
                     let marca = if i == active { "●" } else { "○" };
                     let sufijo = if *dirty { " *" } else { "" };
-                    ui.label(format!("{marca} {name}{sufijo}"));
-                    if i != active && ui.button("Activar").clicked() {
+                    ui.label(tf("{} {}{}", &[&format!("{marca:}"), &format!("{name:}"), &format!("{sufijo:}")]));
+                    if i != active && ui.button( t("Activar") ).clicked() {
                         switch = Some(i);
                     }
-                    if ui.button("Cerrar").clicked() {
+                    if ui.button( t("Cerrar") ).clicked() {
                         cerrar = Some(i);
                     }
                 });
             }
             ui.separator();
-            if ui.button("Cerrar ventana").clicked() {
+            if ui.button( t("Cerrar ventana") ).clicked() {
                 close = true;
             }
         });
     if let Some(i) = switch {
         app.switch_doc(i);
-        app.message = format!("Ventana activa: {}", app.doc_name);
+        app.message = tf("Ventana activa: {}", &[&format!("{:}", app.doc_name)]);
         close = true;
     }
     if let Some(i) = cerrar {
@@ -12227,7 +12074,7 @@ fn windows_window(ctx: &egui::Context, app: &mut App) {
 fn player_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
     let mut open = app.show_player;
-    egui::Window::new("Reproductor de puntadas")
+    egui::Window::new( t("Reproductor de puntadas") )
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -12245,7 +12092,7 @@ fn player_window(ctx: &egui::Context, app: &mut App) {
             };
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new(format!("Puntada {current} de {total}"))
+                    egui::RichText::new(tf("Puntada {} de {}", &[&format!("{current:}"), &format!("{total:}")]))
                         .strong()
                         .size(13.0),
                 );
@@ -12260,12 +12107,7 @@ fn player_window(ctx: &egui::Context, app: &mut App) {
                 .and_then(|d| d.stitches.get(current.saturating_sub(1)))
                 .copied()
             {
-                ui.small(format!(
-                    "Aguja: X {:.1} mm · Y {:.1} mm{}",
-                    s.x,
-                    s.y,
-                    if s.jump { " · salto" } else { "" }
-                ));
+                ui.small(tf("Aguja: X {} mm · Y {} mm{}", &[&format!("{:.1}", s.x), &format!("{:.1}", s.y), &format!("{:}", if s.jump { format!(" · {}", t("salto")) } else { String::new() })]));
             }
             let slider = ui.add(
                 egui::Slider::new(&mut app.viewer.player_pos, 0.0..=1.0)
@@ -12278,16 +12120,16 @@ fn player_window(ctx: &egui::Context, app: &mut App) {
             ui.add_space(2.0);
             ui.horizontal(|ui| {
                 let back = ui
-                    .add_enabled(current > 0, egui::Button::new("◀ Puntada"))
-                    .on_hover_text("Retroceder una puntada");
+                    .add_enabled(current > 0, egui::Button::new( t("◀ Puntada") ))
+                    .on_hover_text( t("Retroceder una puntada") );
                 if back.clicked() && total > 0 {
                     app.viewer.player_pos = (current.saturating_sub(1)) as f32 / total as f32;
                     app.viewer.player_on = true;
                     app.viewer.player_playing = false;
                 }
                 let fwd = ui
-                    .add_enabled(current < total, egui::Button::new("Puntada ▶"))
-                    .on_hover_text("Avanzar una puntada");
+                    .add_enabled(current < total, egui::Button::new( t("Puntada ▶") ))
+                    .on_hover_text( t("Avanzar una puntada") );
                 if fwd.clicked() && total > 0 {
                     app.viewer.player_pos = (current + 1) as f32 / total as f32;
                     app.viewer.player_on = true;
@@ -12295,9 +12137,9 @@ fn player_window(ctx: &egui::Context, app: &mut App) {
                 }
                 if ui
                     .button(if app.viewer.player_playing {
-                        "Pausa"
+                        t("Pausa")
                     } else {
-                        "Reproducir"
+                        t("Reproducir")
                     })
                     .clicked()
                 {
@@ -12306,25 +12148,25 @@ fn player_window(ctx: &egui::Context, app: &mut App) {
                 }
             });
             ui.horizontal(|ui| {
-                if ui.button("Reiniciar").clicked() {
+                if ui.button( t("Reiniciar") ).clicked() {
                     app.viewer.player_pos = 0.0;
                     app.viewer.player_playing = false;
                     app.viewer.player_on = true;
                 }
-                if ui.button("Ver todo").clicked() {
+                if ui.button( t("Ver todo") ).clicked() {
                     app.viewer.player_pos = 1.0;
                     app.viewer.player_playing = false;
                     app.viewer.player_on = false;
                 }
             });
             ui.add_space(4.0);
-            ui.checkbox(&mut app.viewer.player_on, "Modo reproductor");
-            ui.checkbox(&mut app.viewer.show_needle_points, "Mostrar puntos de aguja");
+            ui.checkbox(&mut app.viewer.player_on, t("Modo reproductor") );
+            ui.checkbox(&mut app.viewer.show_needle_points, t("Mostrar puntos de aguja") );
             ui.small(
-                "Modo máquina: avanza puntada a puntada para ver cómo la aguja recorre el diseño.",
+                t("Modo máquina: avanza puntada a puntada para ver cómo la aguja recorre el diseño."),
             );
             ui.add_space(6.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
@@ -12335,29 +12177,29 @@ fn player_window(ctx: &egui::Context, app: &mut App) {
         app.viewer.player_playing = false;
         app.viewer.player_pos = 1.0;
         app.viewer.player_on = false;
-        app.message = "Reproductor cerrado: se muestra el diseño completo".into();
+        app.message = t("Reproductor cerrado: se muestra el diseño completo").into();
     }
 }
 
 /// Formato de máquina usado al guardar y exportar.
 fn format_window(ctx: &egui::Context, app: &mut App) {
     let mut close = false;
-    egui::Window::new("Formato de máquina")
+    egui::Window::new( t("Formato de máquina") )
         .collapsible(false)
         .resizable(false)
         .default_width(300.0)
         .show(ctx, |ui| {
-            ui.label("Formato de salida por defecto:");
+            ui.label( t("Formato de salida por defecto:") );
             for (ext, name) in [
-                ("dst", "DST — Tajima"),
-                ("exp", "EXP — Melco"),
-                ("pes", "PES — Brother"),
-                ("jef", "JEF — Janome"),
-                ("vp3", "VP3 — Pfaff"),
-                ("xxx", "XXX — Singer"),
-                ("sew", "SEW — Janome"),
-                ("pcs", "PCS — Pfaff"),
-                ("u01", "U01 — Barudan"),
+                ("dst", t("DST — Tajima")),
+                ("exp", t("EXP — Melco")),
+                ("pes", t("PES — Brother")),
+                ("jef", t("JEF — Janome")),
+                ("vp3", t("VP3 — Pfaff")),
+                ("xxx", t("XXX — Singer")),
+                ("sew", t("SEW — Janome")),
+                ("pcs", t("PCS — Pfaff")),
+                ("u01", t("U01 — Barudan")),
             ] {
                 ui.selectable_value(
                     &mut app.output_format,
@@ -12366,14 +12208,34 @@ fn format_window(ctx: &egui::Context, app: &mut App) {
                 );
             }
             ui.add_space(6.0);
-            ui.label(format!("Actual: .{}", app.output_format));
+            ui.label(tf("Actual: .{}", &[&format!("{:}", app.output_format)]));
             ui.add_space(6.0);
-            if ui.button("Cerrar").clicked() {
+            if ui.button( t("Cerrar") ).clicked() {
                 close = true;
             }
         });
     if close {
         app.show_format = false;
+    }
+}
+
+/// Patrón de nombres por defecto al dividir en bastidores. Los textos en
+/// inglés usan alias ingleses (`{name}`, `{row}`, `{col}`); `batch::expand_name`
+/// acepta ambos.
+fn default_split_pattern() -> String {
+    if i18n::current().code == "en" {
+        "{name}_F{row}C{col}".into()
+    } else {
+        "{nombre}_F{fila}C{col}".into()
+    }
+}
+
+/// Patrón de nombres por defecto de la conversión por lotes.
+fn default_batch_pattern() -> String {
+    if i18n::current().code == "en" {
+        "{name}_{nn}".into()
+    } else {
+        "{nombre}_{nn}".into()
     }
 }
 
@@ -12400,7 +12262,7 @@ fn brand_icon() -> egui::IconData {
     let img = image::load_from_memory(include_bytes!(
         "../assets/brand/embroiderycraft-svg/icon.png"
     ))
-    .expect("icon.png de marca")
+    .expect(t("icon.png de marca"))
     .to_rgba8();
     egui::IconData {
         width: img.width(),
@@ -12411,6 +12273,7 @@ fn brand_icon() -> egui::IconData {
 
 fn main() -> Result<(), eframe::Error> {
     env_logger::init();
+    i18n::init();
     // Atajos de desarrollo para abrir directamente el editor (y el ejemplo)
     // sin pasar por la pantalla de inicio.
     let args: Vec<String> = std::env::args().collect();
@@ -12497,12 +12360,12 @@ fn main() -> Result<(), eframe::Error> {
     };
     let options = eframe::NativeOptions {
         viewport: viewport
-            .with_title("EmbroideryCraft")
+            .with_title(t("EmbroideryCraft"))
             .with_icon(std::sync::Arc::new(brand_icon())),
         ..Default::default()
     };
     eframe::run_native(
-        "EmbroideryCraft",
+        t("EmbroideryCraft"),
         options,
         Box::new(move |cc| {
             // Tema claro como el original
@@ -12528,10 +12391,10 @@ fn main() -> Result<(), eframe::Error> {
                 app.set_sample_design();
                 app.new_document();
                 app.set_sample_design();
-                app.doc_name = "Variante B".into();
+                app.doc_name = t("Variante B").into();
                 app.recompile();
                 app.switch_doc(0);
-                app.message = "Dos documentos abiertos (Ctrl+Tab cambia, Ctrl+W cierra)".into();
+                app.message = t("Dos documentos abiertos (Ctrl+Tab cambia, Ctrl+W cierra)").into();
             }
             if with_holes {
                 app.edit.objects.clear();
@@ -12568,11 +12431,11 @@ fn main() -> Result<(), eframe::Error> {
                 ]);
                 app.edit.objects.push(fill);
                 app.edit.selected = vec![0];
-                app.doc_name = "Agujeros".into();
+                app.doc_name = t("Agujeros").into();
                 app.recompile();
                 app.viewer.show_outlines = true;
                 app.message =
-                    "Agujeros: Puntada > Agujeros (dibujar, quitar con clic o rellenar)".into();
+                    t("Agujeros: Puntada > Agujeros (dibujar, quitar con clic o rellenar)").into();
             }
             if with_offsets {
                 app.edit.objects.clear();
@@ -12614,10 +12477,10 @@ fn main() -> Result<(), eframe::Error> {
                 objs.push(b);
                 app.edit.objects = objs;
                 app.edit.selected = vec![0];
-                app.doc_name = "Desfases".into();
+                app.doc_name = t("Desfases").into();
                 app.recompile();
                 app.message =
-                    "Desfases: Puntada > Desfases (clic con Desfase/Contorno/Abierto/Borde)"
+                    t("Desfases: Puntada > Desfases (clic con Desfase/Contorno/Abierto/Borde)")
                         .into();
             }
             if with_bezier {
@@ -12645,10 +12508,10 @@ fn main() -> Result<(), eframe::Error> {
                 app.edit.selected = vec![0];
                 app.edit.view_bezier = true;
                 app.edit.tool = Tool::Reforma;
-                app.doc_name = "Bézier".into();
+                app.doc_name = t("Bézier").into();
                 app.recompile();
                 app.message =
-                    "Bézier: arrastra los tiradores; doble clic en un nodo lo suaviza o lo hace esquina"
+                    t("Bézier: arrastra los tiradores; doble clic en un nodo lo suaviza o lo hace esquina")
                         .into();
             }
             if with_p21 {
@@ -12695,7 +12558,7 @@ fn main() -> Result<(), eframe::Error> {
                 ));
                 let mut equipo = design::team_name_objects(
                     (45.0, 8.0),
-                    "ANA\nLUIS\nMARTA\nSOFÍA",
+                    t("ANA\nLUIS\nMARTA\nSOFÍA"),
                     1,
                     7.0,
                     0,
@@ -12710,10 +12573,10 @@ fn main() -> Result<(), eframe::Error> {
                 objs.extend(equipo);
                 app.edit.objects = objs;
                 app.edit.selected = (mono_start..mono_start + 2).collect();
-                app.doc_name = "Monogramas y base".into();
+                app.doc_name = t("Monogramas y base").into();
                 app.recompile();
                 app.message =
-                    "P2-1: monograma con marco, ojal satén, puntada de base y nombres de equipo"
+                    t("P2-1: monograma con marco, ojal satén, puntada de base y nombres de equipo")
                         .into();
             }
             if with_shapes {
@@ -12745,10 +12608,10 @@ fn main() -> Result<(), eframe::Error> {
                     estrella.omit_last = true;
                 }
                 app.edit.selected = vec![1];
-                app.doc_name = "Formas básicas".into();
+                app.doc_name = t("Formas básicas").into();
                 app.recompile();
                 app.message =
-                    "P2-4: triángulo, estrella, corazón, cruz y rectángulo redondeado".into();
+                    t("P2-4: triángulo, estrella, corazón, cruz y rectángulo redondeado").into();
             }
             if with_p26 {
                 // Edición de puntadas sobre un diseño de ejemplo (P2-6).
@@ -12773,7 +12636,7 @@ fn main() -> Result<(), eframe::Error> {
                 relleno.outline_on = true;
                 relleno.outline_width = 0.8;
                 app.edit.objects = vec![satin, relleno];
-                app.doc_name = "Edición de puntadas".into();
+                app.doc_name = t("Edición de puntadas").into();
                 app.recompile();
                 app.edit.tool = Tool::Stub(StubTool::StitchEdit);
                 let idx = app
@@ -12791,9 +12654,9 @@ fn main() -> Result<(), eframe::Error> {
                     })
                     .unwrap_or(0);
                 app.edit.stitch_sel = Some(idx);
-                app.doc_name = "Edición de puntadas".into();
+                app.doc_name = t("Edición de puntadas").into();
                 app.message =
-                    "P2-6: clic = elegir puntada · arrastra = mover · Supr = borrar · Ctrl+Z/Y".into();
+                    t("P2-6: clic = elegir puntada · arrastra = mover · Supr = borrar · Ctrl+Z/Y").into();
             }
             if with_fringe {
                 // P2-15: flecos cortados, en bucle y conversión desde satén.
@@ -12845,14 +12708,14 @@ fn main() -> Result<(), eframe::Error> {
                 );
                 satin.width = 6.0;
                 let desde_satin = design::fringe_from_satin(&satin, false)
-                    .expect("línea satén convertible");
+                    .expect(t("línea satén convertible"));
                 app.edit.objects = vec![cortado, bucle, desde_satin];
                 app.edit.selected = vec![0];
                 app.edit.tool = Tool::Fringe;
                 app.viewer.trueview = true;
-                app.doc_name = "Flecos (faux chenille)".into();
+                app.doc_name = t("Flecos (faux chenille)").into();
                 app.recompile();
-                app.message = "P2-15: flecos cortados (arriba), en bucle (medio) y convertidos desde satén (abajo); TrueView activo".into();
+                app.message = t("P2-15: flecos cortados (arriba), en bucle (medio) y convertidos desde satén (abajo); TrueView activo").into();
             }
             if with_textwarp {
                 // Texto deformado: onda, arco, curva Bézier editable y relleno
@@ -12866,7 +12729,7 @@ fn main() -> Result<(), eframe::Error> {
                     vec![(-92.0, 52.0)],
                     1,
                 );
-                onda.text = "ONDULADO ".repeat(2).trim_end().to_string();
+                onda.text = t("ONDULADO").to_string().repeat(2).trim_end().to_string();
                 onda.size = 8.5;
                 onda.density = 0.8;
                 onda.text_wave = 3.0;
@@ -12876,7 +12739,7 @@ fn main() -> Result<(), eframe::Error> {
                     vec![(-62.0, 18.0)],
                     3,
                 );
-                arco.text = "ARCO DE TEXTO".into();
+                arco.text = t("ARCO DE TEXTO").into();
                 arco.size = 10.0;
                 arco.density = 0.8;
                 arco.text_arch = 16.0;
@@ -12885,7 +12748,7 @@ fn main() -> Result<(), eframe::Error> {
                     vec![(-88.0, -18.0)],
                     2,
                 );
-                curva.text = "CURVA EDITABLE".into();
+                curva.text = t("CURVA EDITABLE").into();
                 curva.size = 9.0;
                 curva.density = 0.8;
                 curva.env_nodes = vec![
@@ -12901,7 +12764,7 @@ fn main() -> Result<(), eframe::Error> {
                     })
                     .collect();
                 let fill = design::TextFillOptions {
-                    text: "TEXTO".into(),
+                    text: t("TEXTO").into(),
                     font: 0,
                     size: 6.0,
                     line_step: 1.35,
@@ -12918,9 +12781,9 @@ fn main() -> Result<(), eframe::Error> {
                 app.edit.objects.extend(relleno);
                 app.edit.selected = vec![curve_idx];
                 app.edit.tool = Tool::Stub(StubTool::TextCurve);
-                app.doc_name = "Texto deformado".into();
+                app.doc_name = t("Texto deformado").into();
                 app.recompile();
-                app.message = "Texto: onda, arco, curva Bézier editable (naranja) y relleno de un círculo con líneas de texto"
+                app.message = t("Texto: onda, arco, curva Bézier editable (naranja) y relleno de un círculo con líneas de texto").to_string()
                     .into();
             }
             if with_p23 {
@@ -12934,7 +12797,7 @@ fn main() -> Result<(), eframe::Error> {
                     vec![(0.0, 0.0)],
                     1,
                 );
-                texto.text = "ARCO".into();
+                texto.text = t("ARCO").into();
                 texto.size = 11.0;
                 texto.density = 0.9;
                 texto.envelope = vec![(-46.0, -36.0), (0.0, -18.0), (46.0, -36.0)];
@@ -13002,16 +12865,16 @@ fn main() -> Result<(), eframe::Error> {
                 let traced_start = objects.len().saturating_sub(1);
                 app.edit.objects = objects;
                 app.edit.selected = vec![traced_start];
-                app.doc_name = "Envolventes, espejo y trazado".into();
+                app.doc_name = t("Envolventes, espejo y trazado").into();
                 app.recompile();
                 app.edit.tool = Tool::Stub(StubTool::Shaping);
-                app.message = "P2-3: ARCO sobre envolvente, forma conformada, hoja fusionada por espejo y anillo auto trazado"
+                app.message = t("P2-3: ARCO sobre envolvente, forma conformada, hoja fusionada por espejo y anillo auto trazado").to_string()
                     .into();
             }
             if with_recent {
                 app.screen = Screen::Home;
                 let dir = std::env::temp_dir();
-                for (i, name) in ["Rosa de muestra", "Logotipo de muestra"].iter().enumerate() {
+                for (i, name) in [t("Rosa de muestra"), t("Logotipo de muestra")].iter().enumerate() {
                     let path = dir.join(format!("embroiderycraft-recent-{i}.dst"));
                     let mut d = design::sample_design();
                     d.name = (*name).to_string();
@@ -13034,7 +12897,7 @@ fn main() -> Result<(), eframe::Error> {
                 app.show_player = true;
                 app.viewer.player_on = true;
                 app.viewer.player_pos = 0.45;
-                app.message = "Reproductor: avanza puntada a puntada con ◀ / ▶".into();
+                app.message = t("Reproductor: avanza puntada a puntada con ◀ / ▶").into();
             }
             if with_graphics {
                 if app.design.is_none() {
@@ -13072,7 +12935,7 @@ fn main() -> Result<(), eframe::Error> {
                 }
                 app.show_autodigitize = true;
                 app.message =
-                    "Gráficos: importa una imagen o ajusta el diseño inteligente".into();
+                    t("Gráficos: importa una imagen o ajusta el diseño inteligente").into();
             }
             if with_autotrace {
                 // Digitalización automática sobre un documento en blanco: la
@@ -13101,7 +12964,7 @@ fn main() -> Result<(), eframe::Error> {
                 }
                 app.show_autodigitize = true;
                 app.message =
-                    "Digitalización automática: vista previa y recorte de fondo".into();
+                    t("Digitalización automática: vista previa y recorte de fondo").into();
             }
             if with_photo {
                 // Foto-bordado sobre un retrato sintético: la ventana muestra
@@ -13178,7 +13041,7 @@ fn main() -> Result<(), eframe::Error> {
                 }
                 app.show_photo = true;
                 app.message =
-                    "Foto-bordado: pocos colores y densidad variable en sombras y luces".into();
+                    t("Foto-bordado: pocos colores y densidad variable en sombras y luces").into();
             }
             if with_sequence {
                 // Cuatro formas separadas a propósito: la ventana «Orden de
@@ -13211,7 +13074,7 @@ fn main() -> Result<(), eframe::Error> {
                 app.show_sequence = true;
                 app.edit.view_stitch_order = true;
                 app.message =
-                    "Orden de puntada: lista la secuencia, los saltos y el sentido".into();
+                    t("Orden de puntada: lista la secuencia, los saltos y el sentido").into();
             }
             if with_bgreference {
                 // Documento en blanco con imagen de referencia: el docker
@@ -13243,7 +13106,7 @@ fn main() -> Result<(), eframe::Error> {
                 app.right_tab = 0;
                 app.right_open = true;
                 app.message =
-                    "Imagen de fondo: gestionarla desde Propiedades de objeto".into();
+                    t("Imagen de fondo: gestionarla desde Propiedades de objeto").into();
             }
             if let Some(ruta) = &emb_path {
                 // Vista previa de un .EMB como imagen de referencia.
@@ -13255,22 +13118,22 @@ fn main() -> Result<(), eframe::Error> {
                 }
                 app.show_fabrics = true;
                 app.fabric_idx = 3;
-                app.message = "Configuración: telas automáticas por tipo de tejido".into();
+                app.message = t("Configuración: telas automáticas por tipo de tejido").into();
             }
             if with_groups {
                 if app.design.is_none() {
                     app.set_sample_design();
                 }
                 app.show_groups = true;
-                app.group_name = "Mi espacio".into();
-                app.message = "Ventana: grupos de barras de herramientas".into();
+                app.group_name = t("Mi espacio").into();
+                app.message = t("Ventana: grupos de barras de herramientas").into();
             }
             if with_send {
                 if app.design.is_none() {
                     app.set_sample_design();
                 }
                 app.show_send = true;
-                app.message = "Enviar a máquina: el envío corre en segundo plano".into();
+                app.message = t("Enviar a máquina: el envío corre en segundo plano").into();
             }
             if with_queue {
                 if app.design.is_none() {
@@ -13282,7 +13145,7 @@ fn main() -> Result<(), eframe::Error> {
                         .to_string_lossy()
                         .into_owned();
                     app.machines.push(machine::MachineConnection {
-                        name: "Carpeta local".into(),
+                        name: t("Carpeta local").into(),
                         kind: machine::LinkKind::Folder { path: carpeta },
                         format: "dst".into(),
                         auto_download: true,
@@ -13294,21 +13157,21 @@ fn main() -> Result<(), eframe::Error> {
                     app.enqueue_current(1);
                 }
                 app.show_send = true;
-                app.message = "Cola multi-máquina: diseños preparados sin enviar".into();
+                app.message = t("Cola multi-máquina: diseños preparados sin enviar").into();
                 if queue_run {
                     app.start_queue();
                 }
             }
             if with_dark {
                 app.dark = true;
-                app.message = "Tema oscuro activado (Ventana > Tema)".into();
+                app.message = t("Tema oscuro activado (Ventana > Tema)").into();
             }
             if with_trueview {
                 if app.design.is_none() {
                     app.set_sample_design();
                 }
                 app.viewer.trueview = true;
-                app.message = "TrueView 2.5D: sombra, hilo y brillo".into();
+                app.message = t("TrueView 2.5D: sombra, hilo y brillo").into();
             }
             if let Some(pos) = args.iter().position(|a| a == "--toolbox-scroll") {
                 if let Some(v) = args.get(pos + 1).and_then(|s| s.parse::<f32>().ok()) {
@@ -13323,14 +13186,14 @@ fn main() -> Result<(), eframe::Error> {
                     .and_then(|s| s.parse::<usize>().ok())
                     .unwrap_or(1);
                 app.pending_flyout = Some(group);
-                app.message = format!("Flyout de paleta abierto (grupo {})", group + 1);
+                app.message = tf("Flyout de paleta abierto (grupo {})", &[&format!("{:}", group + 1)]);
             }
             if with_motifs {
                 if app.design.is_none() {
                     app.set_sample_design();
                 }
                 app.show_motifs = true;
-                app.message = "Catálogo de motivos de relleno y contorno".into();
+                app.message = t("Catálogo de motivos de relleno y contorno").into();
             }
             if with_letters {
                 if app.design.is_none() {
@@ -13338,7 +13201,7 @@ fn main() -> Result<(), eframe::Error> {
                 }
                 let mut texto =
                     design::EmbObject::open(design::ObjKind::Lettering, vec![(20.0, 60.0)], 0);
-                texto.text = "AVATAR To".into();
+                texto.text = t("AVATAR To").into();
                 texto.size = 18.0;
                 texto.density = 0.45;
                 texto.kerning = vec![('A', 'V', -1.2), ('T', 'o', -0.8)];
@@ -13347,7 +13210,7 @@ fn main() -> Result<(), eframe::Error> {
                 app.edit.selected = vec![last];
                 app.recompile();
                 app.open_letters();
-                app.message = "Letras refinadas: ajustes en bloque y kerning manual".into();
+                app.message = t("Letras refinadas: ajustes en bloque y kerning manual").into();
             }
             if with_sequins {
                 if app.design.is_none() {
@@ -13370,7 +13233,7 @@ fn main() -> Result<(), eframe::Error> {
                 app.edit.selected = vec![last];
                 app.recompile();
                 app.show_sequins = true;
-                app.message = "Lentejuelas: forma de demostración con anillos y fijación".into();
+                app.message = t("Lentejuelas: forma de demostración con anillos y fijación").into();
             }
             Ok(Box::new(app))
         }),

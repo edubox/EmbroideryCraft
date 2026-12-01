@@ -10,6 +10,7 @@
 //! como imagen de referencia para digitalizar encima o para trazar
 //! automáticamente.
 
+use crate::i18n::t;
 use std::io::Read;
 
 /// Firma de un archivo compuesto OLE2.
@@ -31,7 +32,7 @@ pub fn preview(data: &[u8]) -> Result<Vec<u8>, String> {
     let cfb = CompoundFile::open(data)?;
     let raw = cfb
         .stream("TRUEVIEW_ICON")?
-        .ok_or_else(|| "el .EMB no trae vista previa (falta TRUEVIEW_ICON)".to_string())?;
+        .ok_or_else(|| t("el .EMB no trae vista previa (falta TRUEVIEW_ICON)").to_string())?;
     inflate_envelope(&raw)
 }
 
@@ -60,12 +61,12 @@ struct CompoundFile<'a> {
 impl<'a> CompoundFile<'a> {
     fn open(data: &'a [u8]) -> Result<Self, String> {
         if !is_emb(data) {
-            return Err("el archivo no es un contenedor OLE2".into());
+            return Err(t("el archivo no es un contenedor OLE2").into());
         }
         let shift = le16(data, 0x1E)? as usize;
         let mini_shift = le16(data, 0x20)? as usize;
         if !(7..=16).contains(&shift) || !(4..=shift).contains(&mini_shift) {
-            return Err("contenedor OLE2 con tamaños de sector no válidos".into());
+            return Err(t("contenedor OLE2 con tamaños de sector no válidos").into());
         }
         let sector = 1usize << shift;
         let mini_sector = 1usize << mini_shift;
@@ -88,13 +89,13 @@ impl<'a> CompoundFile<'a> {
         let mut pasos = 0usize;
         while next != END_OF_CHAIN && next != FREE_SECTOR {
             if pasos >= 10_000 {
-                return Err("cadena DIFAT demasiado larga".into());
+                return Err(t("cadena DIFAT demasiado larga").into());
             }
             pasos += 1;
             let bytes = sector_bytes(data, sector, sector, next)?;
             let por_sector = sector / 4;
             if por_sector < 2 {
-                return Err("sector demasiado pequeño para la tabla DIFAT".into());
+                return Err(t("sector demasiado pequeño para la tabla DIFAT").into());
             }
             for i in 0..por_sector - 1 {
                 let s = le32(bytes, i * 4)?;
@@ -118,7 +119,7 @@ impl<'a> CompoundFile<'a> {
         let root = entries
             .iter()
             .find(|e| e.kind == 5)
-            .ok_or_else(|| "contenedor OLE2 sin entrada raíz".to_string())?;
+            .ok_or_else(|| t("contenedor OLE2 sin entrada raíz").to_string())?;
         // El mini stream guarda los streams de menos de `cutoff` bytes.
         let mini_stream = if root.size > 0 && root.start != END_OF_CHAIN && root.start != FREE_SECTOR
         {
@@ -160,12 +161,12 @@ impl<'a> CompoundFile<'a> {
             return Ok(None);
         };
         let size = usize::try_from(entry.size)
-            .map_err(|_| "el stream declarado es demasiado grande".to_string())?;
+            .map_err(|_| t("el stream declarado es demasiado grande").to_string())?;
         if size == 0 {
             return Ok(Some(Vec::new()));
         }
         if size > self.data.len() {
-            return Err("el stream declarado es mayor que el archivo".into());
+            return Err(t("el stream declarado es mayor que el archivo").into());
         }
         let bytes = if size < self.cutoff {
             chain_bytes(
@@ -187,7 +188,7 @@ impl<'a> CompoundFile<'a> {
             )?
         };
         if bytes.len() != size {
-            return Err("el stream del contenedor está truncado".into());
+            return Err(t("el stream del contenedor está truncado").into());
         }
         Ok(Some(bytes))
     }
@@ -234,7 +235,7 @@ fn sector_bytes(data: &[u8], sector: usize, base: usize, id: u32) -> Result<&[u8
         .and_then(|o| o.checked_add(base))
         .ok_or_else(|| "sector fuera del archivo".to_string())?;
     if inicio >= data.len() {
-        return Err("sector fuera del archivo".into());
+        return Err(t("sector fuera del archivo").into());
     }
     let fin = (inicio + sector).min(data.len());
     Ok(&data[inicio..fin])
@@ -254,10 +255,10 @@ fn chain_bytes(
     let mut pasos = 0usize;
     while cur != END_OF_CHAIN && cur != FREE_SECTOR {
         if cur as usize >= table.len() {
-            return Err("cadena de sectores fuera de la tabla".into());
+            return Err(t("cadena de sectores fuera de la tabla").into());
         }
         if pasos >= 1_000_000 {
-            return Err("cadena de sectores demasiado larga".into());
+            return Err(t("cadena de sectores demasiado larga").into());
         }
         pasos += 1;
         let bytes = sector_bytes(data, sector, base, cur)?;
@@ -286,7 +287,7 @@ fn inflate_envelope(bytes: &[u8]) -> Result<Vec<u8>, String> {
             }
         }
     }
-    inflate(bytes).map_err(|_| "la vista previa del .EMB está dañada".to_string())
+    inflate(bytes).map_err(|_| t("la vista previa del .EMB está dañada").to_string())
 }
 
 fn inflate(bytes: &[u8]) -> Result<Vec<u8>, String> {
@@ -297,7 +298,7 @@ fn inflate(bytes: &[u8]) -> Result<Vec<u8>, String> {
         .read_to_end(&mut out)
         .map_err(|e| e.to_string())?;
     if out.is_empty() {
-        return Err("el flujo de la vista previa está vacío".into());
+        return Err(t("el flujo de la vista previa está vacío").into());
     }
     Ok(out)
 }
@@ -305,13 +306,13 @@ fn inflate(bytes: &[u8]) -> Result<Vec<u8>, String> {
 fn le16(data: &[u8], o: usize) -> Result<u16, String> {
     data.get(o..o + 2)
         .map(|b| u16::from_le_bytes([b[0], b[1]]))
-        .ok_or_else(|| "contenedor OLE2 truncado".to_string())
+        .ok_or_else(|| t("contenedor OLE2 truncado").to_string())
 }
 
 fn le32(data: &[u8], o: usize) -> Result<u32, String> {
     data.get(o..o + 4)
         .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .ok_or_else(|| "contenedor OLE2 truncado".to_string())
+        .ok_or_else(|| t("contenedor OLE2 truncado").to_string())
 }
 
 #[cfg(test)]

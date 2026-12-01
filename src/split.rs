@@ -6,6 +6,7 @@
 //! ventana «Dividir en varios bastidores» y en la conversión por lotes.
 
 use crate::design::{self, Design, EmbObject, ObjKind};
+use crate::i18n::t;
 
 /// Una pieza del diseño, con su rejilla de origen.
 #[derive(Clone, Debug, Default)]
@@ -272,7 +273,7 @@ pub fn split_objects(objects: &[EmbObject], hoop: (f32, f32), overlap: f32) -> O
                         } else {
                             piece
                                 .notes
-                                .push("El lettering no se parte: queda en el bastidor que contiene su origen.".into());
+                                .push(t("El lettering no se parte: queda en el bastidor que contiene su origen.").into());
                         }
                     }
                     continue;

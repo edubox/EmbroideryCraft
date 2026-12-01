@@ -13,7 +13,7 @@ embroidery designs**. It works in millimetres with the Y axis pointing up,
 compiles editable objects into real stitches, and exports to the formats used by
 home and industrial embroidery machines.
 
-![EmbroideryCraft start screen](docs/screenshots/comienzo.png)
+![EmbroideryCraft start screen](docs/screenshots/comienzo-en.png)
 
 ## Features
 
@@ -94,7 +94,10 @@ home and industrial embroidery machines.
   mm over the canvas.
 - While drawing, **Shift** snaps to 1 mm steps and **Ctrl** to 10 mm steps; shapes
   show a size label while they are being created.
-- Light or dark theme (`Ventana → Tema`); the canvas keeps the fabric colour.
+- Light or dark theme (`Window → Theme`); the canvas keeps the fabric colour.
+- **Interface in Spanish and English** (also the messages, installer and
+  uninstaller), chosen in `Window → Language`. New languages are added with a
+  single `.lang` file in `locales/`, without touching Rust.
 - Optional TrueView: thick thread with a displaced shadow and sheen.
 
 ### Formats
@@ -131,7 +134,7 @@ over. The default working format is **DST**.
 - Sending over **TCP/LAN**.
 - **Output folder for a USB drive** (leaves the design in a folder ready to copy
   to the USB stick; the Caydo CE01 has no cable connection).
-- **Export for USB drive**: `Archivo → Exportar para Caydo (PES + DST + EXP)`
+- **Export for USB drive**: `File → Export for Caydo (PES + DST + EXP)`
   generates all three formats at once with uppercase FAT 8.3 names, so the CE01
   can pick the one that best preserves colours (PES) or the most universal one
   (DST). Then copy the folder to the USB drive and plug it into the machine.
@@ -141,7 +144,7 @@ over. The default working format is **DST**.
 - **Multi-machine queue**: queues the design for a connection and the queue sends
   pending jobs in order, with per-job status (Queued, Sending, Done, Error,
   Cancelled) and cancellation of the whole queue.
-- Connections are configured in `Configuración → Hardware Setup`.
+- Connections are configured in `Settings → Hardware Setup`.
 
 ## Lettering example
 
@@ -246,20 +249,20 @@ It copies the files to `%LOCALAPPDATA%\Programs\EmbroideryCraft`, creates the
 Start menu shortcut and registers the "Installed apps" entry. To automate from
 the repository, `.\scripts\instalar.ps1 -DesktopShortcut` is still available.
 
-To uninstall, use **Settings → Installed apps** (Configuración → Aplicaciones
-instaladas) or run `Desinstalar EmbroideryCraft.exe` from the installed folder.
+To uninstall, use **Settings → Installed apps** or run
+`Desinstalar EmbroideryCraft.exe` from the installed folder.
 The uninstaller only removes the registered installation: running it from a
 portable copy deletes nothing.
 
 ## Quick start
 
-1. On launch the **Start** screen appears. Click **New design** (Nuevo diseño).
+1. On launch the **Start** screen appears. Click **New design**.
 2. Pick a tool in the left palette; the status bar explains how to use it.
 3. Click on the canvas to draw. `Enter`, double-click or right-click finish the
    digitizing.
-4. `Archivo → Abrir…` loads a design and `Archivo → Guardar como…` exports it.
-5. `Ayuda → Cargar diseño de ejemplo` opens a test flower.
-6. `Configuración → Hardware Setup` configures sending to the machine.
+4. `File → Open…` loads a design and `File → Save as…` exports it.
+5. `Help → Load sample design` opens a test flower.
+6. `Settings → Hardware Setup` configures sending to the machine.
 
 Main shortcuts: `Ctrl+Z` / `Ctrl+Y` (undo/redo), `Ctrl+X/C/V`
 (cut/copy/paste), `Ctrl+A` (select all), `Del` (delete), `Esc` (cancel).
@@ -287,7 +290,7 @@ docs/             # Format, tool and machine notes
 
 ## Project status
 
-The current version is **1.0.0**, functional and covering the main digitizing,
+The current version is **1.1.0**, functional and covering the main digitizing,
 editing and exporting workflow. It is under active development:
 
 - Native project format to save editable objects.

@@ -3,6 +3,7 @@
 //!
 //! Todo trabaja en mm y usa el colorway activo para resolver los hilos.
 
+use crate::i18n::{t, tf};
 use std::path::Path;
 
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, Stroke};
@@ -37,7 +38,7 @@ pub fn png_bytes(
     colorway: Option<&[usize]>,
     px_per_mm: f32,
 ) -> Result<Vec<u8>, String> {
-    let (x0, y0, x1, y1) = design_bbox(design).ok_or("El diseño no tiene puntadas")?;
+    let (x0, y0, x1, y1) = design_bbox(design).ok_or(t("El diseño no tiene puntadas"))?;
     let margin = 4.0_f32;
     let w_mm = (x1 - x0).abs() + margin * 2.0;
     let h_mm = (y1 - y0).abs() + margin * 2.0;
@@ -75,7 +76,7 @@ pub fn png_bytes(
     let mut out = std::io::Cursor::new(Vec::new());
     let enc = image::DynamicImage::ImageRgba8(img)
         .write_to(&mut out, image::ImageFormat::Png)
-        .map_err(|e| format!("No se pudo codificar el PNG: {e}"))?;
+        .map_err(|e| tf("No se pudo codificar el PNG: {}", &[&format!("{e:}")]))?;
     let _ = enc;
     Ok(out.into_inner())
 }
@@ -88,7 +89,7 @@ pub fn write_png(
     px_per_mm: f32,
 ) -> Result<(), String> {
     let bytes = png_bytes(design, colorway, px_per_mm)?;
-    std::fs::write(path, bytes).map_err(|e| format!("No se pudo escribir el PNG: {e}"))
+    std::fs::write(path, bytes).map_err(|e| tf("No se pudo escribir el PNG: {}", &[&format!("{e:}")]))
 }
 
 /// Guarda el diseño como SVG (polilíneas por color, en mm).
@@ -98,37 +99,28 @@ pub fn write_svg(
     path: &Path,
 ) -> Result<(), String> {
     let svg = svg_string(design, colorway)?;
-    std::fs::write(path, svg).map_err(|e| format!("No se pudo escribir el SVG: {e}"))
+    std::fs::write(path, svg).map_err(|e| tf("No se pudo escribir el SVG: {}", &[&format!("{e:}")]))
 }
 
 pub fn svg_string(design: &Design, colorway: Option<&[usize]>) -> Result<String, String> {
-    let (x0, y0, x1, y1) = design_bbox(design).ok_or("El diseño no tiene puntadas")?;
+    let (x0, y0, x1, y1) = design_bbox(design).ok_or(t("El diseño no tiene puntadas"))?;
     let margin = 4.0_f32;
     let w = (x1 - x0).abs() + margin * 2.0;
     let h = (y1 - y0).abs() + margin * 2.0;
 
     let mut out = String::new();
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    out.push_str(&format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w:.2}mm\" height=\"{h:.2}mm\" viewBox=\"0 0 {w:.2} {h:.2}\">\n"
-    ));
+    out.push_str(&tf("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}mm\" height=\"{}mm\" viewBox=\"0 0 {} {}\">\n", &[&format!("{w:.2}"), &format!("{h:.2}"), &format!("{w:.2}"), &format!("{h:.2}")]));
     out.push_str("<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>\n");
     // Grupo con Y invertida: el diseño usa Y hacia arriba.
-    out.push_str(&format!(
-        "<g transform=\"translate({:.3},{:.3}) scale(1,-1)\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"0.35\">\n",
-        margin - x0,
-        margin + y1
-    ));
+    out.push_str(&tf("<g transform=\"translate({},{}) scale(1,-1)\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"0.35\">\n", &[&format!("{:.3}", margin - x0), &format!("{:.3}", margin + y1)]));
 
     let mut current: Option<(usize, Vec<(f32, f32)>)> = None;
     let flush = |out: &mut String, cur: &mut Option<(usize, Vec<(f32, f32)>)>| {
         if let Some((slot, pts)) = cur.take() {
             if pts.len() >= 2 {
                 let c = slot_color(design, colorway, slot);
-                out.push_str(&format!(
-                    "<path stroke=\"#{:02X}{:02X}{:02X}\" d=\"",
-                    c[0], c[1], c[2]
-                ));
+                out.push_str(&tf("<path stroke=\"#{}{}{}\" d=\"", &[&format!("{:02X}", c[0]), &format!("{:02X}", c[1]), &format!("{:02X}", c[2])]));
                 for (i, (x, y)) in pts.iter().enumerate() {
                     out.push_str(&format!(
                         "{}{:.3},{:.3} ",
@@ -176,7 +168,7 @@ pub fn paint_preview(
         painter.text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            "Diseño vacío",
+            t("Diseño vacío"),
             egui::FontId::proportional(13.0),
             Color32::from_gray(0x66),
         );

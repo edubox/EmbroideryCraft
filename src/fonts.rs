@@ -3,6 +3,7 @@
 //! del sistema (TTF/OTF). Los nombres se leen de la tabla `name` del archivo; el
 //! contenido se carga solo cuando se usa la fuente y queda en caché.
 
+use crate::i18n::{t, tf};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -119,19 +120,19 @@ pub fn bytes(idx: usize) -> Option<Arc<Vec<u8>>> {
 /// Copia una tipografía del usuario a la carpeta de fuentes y la registra.
 /// Devuelve el índice para usarla en Lettering.
 pub fn add_file(path: &Path) -> Result<usize, String> {
-    let dir = custom_font_dir().ok_or("No hay carpeta de usuario para fuentes")?;
+    let dir = custom_font_dir().ok_or(t("No hay carpeta de usuario para fuentes"))?;
     std::fs::create_dir_all(&dir)
-        .map_err(|e| format!("No se pudo crear {}: {e}", dir.display()))?;
+        .map_err(|e| tf("No se pudo crear {}: {}", &[&format!("{:}", dir.display()), &format!("{e:}")]))?;
     let file_name = path
         .file_name()
-        .ok_or("La ruta de la fuente no tiene nombre")?;
+        .ok_or(t("La ruta de la fuente no tiene nombre"))?;
     let dest = dir.join(file_name);
     if path != dest {
         std::fs::copy(path, &dest)
-            .map_err(|e| format!("No se pudo copiar la fuente: {e}"))?;
+            .map_err(|e| tf("No se pudo copiar la fuente: {}", &[&format!("{e:}")]))?;
     }
     let (family, style) =
-        read_font_names(&dest).ok_or("El archivo no parece una tipografía TTF/OTF")?;
+        read_font_names(&dest).ok_or(t("El archivo no parece una tipografía TTF/OTF"))?;
     let name = if style.is_empty() || style.eq_ignore_ascii_case("regular") {
         family
     } else {

@@ -20,6 +20,31 @@ referencia es `README.md` / `README.es.md` y `docs/manual/manual.md` /
   extensión (`EMB`, `DST`, `PES`…). No uses nombres de fabricantes ni «formato
   nativo»; `EMB` se ofrece solo como vista previa.
 
+## Idiomas
+
+- La interfaz se traduce con un catálogo propio en `src/i18n.rs`: no hay
+  dependencias. Cada idioma es un archivo `locales/<código>.lang` con formato
+  `clave = valor`, donde la clave es el texto en español (estilo gettext) y las
+  secciones `[grupo]` y los comentarios `#` son opcionales. `build.rs` descubre y
+  valida los `.lang`, genera los catálogos y comprueba que toda clave usada con
+  `t("…")`, `tf("…")` o `tn("…")` en `src/` (incluido `src/bin`) exista en
+  `es.lang`.
+- En el código, todo texto visible pasa por `t()`, `tf()` (sustituye `{}`) o
+  `tn()` (plurales). Las rutas y las variables de entorno no se traducen. El
+  respaldo es: idioma activo → inglés → español.
+- El idioma se elige en **Ventana → Idioma** y se guarda en
+  `%APPDATA%\EmbroideryCraft\idioma.txt` (Linux,
+  `~/.local/share/EmbroideryCraft/idioma.txt`); la primera vez se detecta el del
+  sistema. El instalador y el desinstalador incrustan el mismo `i18n.rs`.
+- **Para añadir un idioma** basta con copiar `locales/en.lang`, traducir los
+  valores y abrir una solicitud de cambio con el `.lang`, el manual traducido y
+  sus **propias capturas** (carpeta `docs/manual/img/<código>/`, incluidas las
+  tiras de `herramientas/`). No hay que tocar Rust. El proceso completo está en
+  `locales/README.md`.
+- Al cambiar un texto visible en español hay que actualizar `locales/en.lang` y
+  cualquier otro catálogo; al recapturar una imagen para un idioma, actualiza
+  también su manual y el PDF.
+
 ## Versiones y releases
 
 - Subir versión: `Cargo.toml` + `Cargo.lock`, `README.md` y `README.es.md`

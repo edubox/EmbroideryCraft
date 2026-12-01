@@ -95,6 +95,9 @@ que usan las máquinas de bordar domésticas e industriales.
 - Al dibujar, **Shift** ajusta a pasos de 1 mm y **Ctrl** a pasos de 10 mm; las
   formas muestran una etiqueta con su tamaño mientras se crean.
 - Tema claro u oscuro (`Ventana → Tema`); el lienzo conserva el color de tela.
+- **Interfaz en español e inglés** (también los avisos, el instalador y el
+  desinstalador), a elegir en `Ventana → Idioma`. Los idiomas nuevos se añaden
+  con un único archivo `.lang` en `locales/`, sin tocar Rust.
 - TrueView opcional: hilo grueso con sombra desplazada y brillo.
 
 ### Formatos
@@ -292,7 +295,7 @@ docs/             # Notas de formatos, herramientas y máquinas
 
 ## Estado del proyecto
 
-La versión actual es la **1.0.0**, funcional y cubre el flujo principal de
+La versión actual es la **1.1.0**, funcional y cubre el flujo principal de
 digitalización, edición y exportación. Está en desarrollo activo:
 
 - Formato de proyecto propio para guardar objetos editables.

@@ -1,0 +1,11 @@
+# Español — idioma fuente.
+#
+# Las claves son el propio texto en español; aquí no hace falta escribirlas
+# otra vez. Este fichero solo declara los metadatos para que la app lo muestre
+# en Ventana → Idioma. Para añadir un idioma, copia este fichero y usa
+# locales/en.lang como referencia.
+
+[meta]
+name = Español
+code = es
+authors = edubox

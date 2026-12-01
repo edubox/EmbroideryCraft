@@ -11,6 +11,7 @@
 //! Este módulo genera el juego de los tres formatos con nombres seguros para
 //! que el usuario no tenga que renombrar nada a mano.
 
+use crate::i18n::{t, tf};
 use crate::design::Design;
 use crate::formats;
 
@@ -77,15 +78,15 @@ pub fn file_name(design: &str, ext: &str) -> String {
 /// usuario puede probar el que mejor conserve los colores en su equipo.
 pub fn files(design: &Design) -> Result<Vec<(String, Vec<u8>)>, String> {
     if design.stitches.is_empty() {
-        return Err("El diseño no tiene puntadas".into());
+        return Err(t("El diseño no tiene puntadas").into());
     }
     if design.color_indices.is_empty() {
-        return Err("El diseño no tiene hilos asignados".into());
+        return Err(t("El diseño no tiene hilos asignados").into());
     }
     let mut out = Vec::with_capacity(FORMATS.len());
     for ext in FORMATS {
         let bytes = formats::write_any(design, ext)
-            .map_err(|e| format!("No se pudo generar {}: {e}", ext.to_uppercase()))?;
+            .map_err(|e| tf("No se pudo generar {}: {}", &[&format!("{:}", ext.to_uppercase()), &format!("{e:}")]))?;
         out.push((file_name(&design.name, ext), bytes));
     }
     Ok(out)

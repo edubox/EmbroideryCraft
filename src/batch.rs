@@ -6,6 +6,7 @@
 //! de nombres. El trabajo se ejecuta en un hilo y manda el progreso por canal
 //! para que la ventana siga respondiendo.
 
+use crate::i18n::tf;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
@@ -47,17 +48,23 @@ pub const OUTPUT_FORMATS: &[&str] = &[
 ///
 /// Variables: `{nombre}` (sin extensión), `{n}` (número de archivo),
 /// `{nn}` (con dos cifras), `{fila}`, `{col}`, `{formato}`, `{fecha}`.
+/// Se aceptan también los alias ingleses `{name}`, `{row}`, `{format}` y
+/// `{date}`, que son los que muestran los textos en inglés.
 pub fn expand_name(pattern: &str, name: &str, n: usize, row: usize, col: usize, format: &str) -> String {
     let date = fecha_hoy();
     let mut out = pattern.to_string();
     let pairs = [
         ("{nombre}", name.to_string()),
+        ("{name}", name.to_string()),
         ("{nn}", format!("{:02}", n)),
         ("{n}", n.to_string()),
         ("{fila}", (row + 1).to_string()),
+        ("{row}", (row + 1).to_string()),
         ("{col}", (col + 1).to_string()),
         ("{formato}", format.to_string()),
-        ("{fecha}", date),
+        ("{format}", format.to_string()),
+        ("{fecha}", date.clone()),
+        ("{date}", date),
     ];
     for (k, v) in pairs {
         out = out.replace(k, &v);
@@ -118,10 +125,7 @@ pub fn run(job: BatchJob, tx: Sender<BatchMsg>) {
     if std::fs::create_dir_all(&job.output_dir).is_err() {
         let _ = tx.send(BatchMsg::Finished {
             ok: 0,
-            errors: vec![format!(
-                "No se pudo crear la carpeta de salida: {}",
-                job.output_dir.display()
-            )],
+            errors: vec![tf("No se pudo crear la carpeta de salida: {}", &[&format!("{:}", job.output_dir.display())])],
             outputs,
         });
         return;
@@ -160,7 +164,7 @@ pub fn run(job: BatchJob, tx: Sender<BatchMsg>) {
                 let _ = tx.send(BatchMsg::Progress {
                     done: i + 1,
                     total,
-                    line: format!("OK  {name}  →  {n} archivo(s)"),
+                    line: tf("OK  {}  →  {} archivo(s)", &[&format!("{name:}"), &format!("{n:}")]),
                 });
             }
             Err(e) => {
@@ -168,7 +172,7 @@ pub fn run(job: BatchJob, tx: Sender<BatchMsg>) {
                 let _ = tx.send(BatchMsg::Progress {
                     done: i + 1,
                     total,
-                    line: format!("ERROR  {e}"),
+                    line: tf("ERROR  {}", &[&format!("{e:}")]),
                 });
             }
         }

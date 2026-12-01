@@ -2,6 +2,7 @@
 //! Utilidades del sistema operativo: abrir archivos o URL con la aplicación
 //! predeterminada y enviar una imagen a la impresora.
 
+use crate::i18n::tf;
 use std::path::Path;
 use std::process::Command;
 
@@ -41,15 +42,15 @@ pub fn print_png(path: &Path) -> String {
     match spawned {
         Ok(_) => {
             #[cfg(windows)]
-            let msg = format!("Enviado a la impresora predeterminada ({})", path.display());
+            let msg = tf("Enviado a la impresora predeterminada ({})", &[&format!("{:}", path.display())]);
             #[cfg(not(windows))]
-            let msg = format!("Enviado a la cola de impresión ({})", path.display());
+            let msg = tf("Enviado a la cola de impresión ({})", &[&format!("{:}", path.display())]);
             msg
         }
         Err(e) => {
             let shown = path.to_string_lossy();
             let _ = open_external(&shown);
-            format!("No se pudo imprimir directamente ({e}); se abrió la imagen.")
+            tf("No se pudo imprimir directamente ({}); se abrió la imagen.", &[&format!("{e:}")])
         }
     }
 }

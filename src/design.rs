@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 //! Modelo de diseño de bordado y parser Tajima DST.
 //!
 //! Formato DST: cabecera ASCII de 512 bytes + registros de 3 bytes.
@@ -9,6 +9,7 @@
 use ab_glyph::{Font, FontRef, GlyphId, OutlineCurve, Point};
 
 use crate::fonts;
+use crate::i18n::{t, tf};
 
 /// Número de fuentes disponibles: las tres incrustadas (Noto Sans / Noto Serif,
 /// licencia OFL) más las tipografías TTF/OTF del sistema.
@@ -161,8 +162,8 @@ pub enum StitchFunction {
 impl StitchFunction {
     pub fn label(self) -> &'static str {
         match self {
-            StitchFunction::Stop => "Parada",
-            StitchFunction::Trim => "Recorte",
+            StitchFunction::Stop => t("Parada"),
+            StitchFunction::Trim => t("Recorte"),
         }
     }
 }
@@ -280,9 +281,9 @@ fn header_label(data: &[u8]) -> Option<String> {
 /// Parsea un archivo DST completo.
 pub fn parse_dst(data: &[u8]) -> Result<Design, String> {
     if data.len() < 512 + 3 {
-        return Err("Archivo demasiado corto para ser DST".into());
+        return Err(t("Archivo demasiado corto para ser DST").into());
     }
-    let name = header_label(data).unwrap_or_else(|| "Diseño".to_string());
+    let name = header_label(data).unwrap_or_else(|| t("Diseño").to_string());
 
     let mut design = Design {
         name,
@@ -336,7 +337,7 @@ pub fn parse_dst(data: &[u8]) -> Result<Design, String> {
     }
 
     if design.stitches.is_empty() {
-        return Err("El archivo no contiene puntadas".into());
+        return Err(t("El archivo no contiene puntadas").into());
     }
     Ok(design)
 }
@@ -344,7 +345,7 @@ pub fn parse_dst(data: &[u8]) -> Result<Design, String> {
 /// Genera un diseño de ejemplo (flor punteada) para probar el visor sin archivos.
 pub fn sample_design() -> Design {
     let mut design = Design {
-        name: "Ejemplo (generado)".into(),
+        name: t("Ejemplo (generado)").into(),
         ..Default::default()
     };
     design.color_indices.push(0);
@@ -420,16 +421,16 @@ impl ObjKind {
     /// Nombre corto del tipo de puntada (para selectores).
     pub fn label(self) -> &'static str {
         match self {
-            ObjKind::Run => "Puntada corrida",
-            ObjKind::TripleRun => "Puntada triple",
-            ObjKind::Bean => "Puntada bean (3x)",
-            ObjKind::Satin => "Línea satén",
-            ObjKind::InputA => "Entrada A (columna satén)",
-            ObjKind::InputB => "Entrada B (columna curva)",
-            ObjKind::InputC => "Entrada C (curva + subcapa)",
-            ObjKind::Fill => "Relleno",
-            ObjKind::Lettering => "Lettering",
-            ObjKind::Fringe => "Flecos (fringe)",
+            ObjKind::Run => t("Puntada corrida"),
+            ObjKind::TripleRun => t("Puntada triple"),
+            ObjKind::Bean => t("Puntada bean (3x)"),
+            ObjKind::Satin => t("Línea satén"),
+            ObjKind::InputA => t("Entrada A (columna satén)"),
+            ObjKind::InputB => t("Entrada B (columna curva)"),
+            ObjKind::InputC => t("Entrada C (curva + subcapa)"),
+            ObjKind::Fill => t("Relleno"),
+            ObjKind::Lettering => t("Lettering"),
+            ObjKind::Fringe => t("Flecos (fringe)"),
         }
     }
 }
@@ -448,9 +449,9 @@ pub enum Join {
 impl Join {
     pub fn label(self) -> &'static str {
         match self {
-            Join::Round => "Redondeada",
-            Join::Miter => "Viva",
-            Join::Bevel => "Chaflán",
+            Join::Round => t("Redondeada"),
+            Join::Miter => t("Viva"),
+            Join::Bevel => t("Chaflán"),
         }
     }
 }
@@ -500,33 +501,33 @@ impl Effect {
     /// Nombre corto para menús y propiedades.
     pub fn label(self) -> &'static str {
         match self {
-            Effect::None => "Ninguno",
-            Effect::EStitch => "E-stitch",
-            Effect::Florentine => "Florentine",
-            Effect::Irregular => "Borde irregular",
-            Effect::Liquid => "Liquid",
-            Effect::FlexDivision => "División flexible",
-            Effect::Applique => "Aplique",
-            Effect::CrossStitch => "Punto de cruz",
-            Effect::Fsl => "Encaje FSL",
+            Effect::None => t("Ninguno"),
+            Effect::EStitch => t("E-stitch"),
+            Effect::Florentine => t("Florentine"),
+            Effect::Irregular => t("Borde irregular"),
+            Effect::Liquid => t("Liquid"),
+            Effect::FlexDivision => t("División flexible"),
+            Effect::Applique => t("Aplique"),
+            Effect::CrossStitch => t("Punto de cruz"),
+            Effect::Fsl => t("Encaje FSL"),
         }
     }
 
     /// Explicación de una línea para la interfaz.
     pub fn hint(self) -> &'static str {
         match self {
-            Effect::None => "Puntada normal, sin efectos.",
-            Effect::EStitch => "Borde en peine con pasadas largas y cortas alternas.",
-            Effect::Florentine => "Relleno de espina de pez con tramos escalonados.",
-            Effect::Irregular => "El contorno ondula como un borde hecho a mano.",
-            Effect::Liquid => "El satén cambia de ancho a lo largo del trazo.",
-            Effect::FlexDivision => "Corta las pasadas en bloques para coser rellenos anchos.",
+            Effect::None => t("Puntada normal, sin efectos."),
+            Effect::EStitch => t("Borde en peine con pasadas largas y cortas alternas."),
+            Effect::Florentine => t("Relleno de espina de pez con tramos escalonados."),
+            Effect::Irregular => t("El contorno ondula como un borde hecho a mano."),
+            Effect::Liquid => t("El satén cambia de ancho a lo largo del trazo."),
+            Effect::FlexDivision => t("Corta las pasadas en bloques para coser rellenos anchos."),
             Effect::Applique => {
-                "Coloca una pieza de tela: línea de guía, hilván en zigzag y borde satén."
+                t("Coloca una pieza de tela: línea de guía, hilván en zigzag y borde satén.")
             }
-            Effect::CrossStitch => "Rellena con aspas (X) en rejilla, como el punto de cruz.",
+            Effect::CrossStitch => t("Rellena con aspas (X) en rejilla, como el punto de cruz."),
             Effect::Fsl => {
-                "Encaje de hilo libre: borde satén denso y celosía para estabilizador hidrosoluble."
+                t("Encaje de hilo libre: borde satén denso y celosía para estabilizador hidrosoluble.")
             }
         }
     }
@@ -596,8 +597,8 @@ pub enum FringeSide {
 impl FringeSide {
     pub fn label(self) -> &'static str {
         match self {
-            FringeSide::Left => "Izquierda",
-            FringeSide::Right => "Derecha",
+            FringeSide::Left => t("Izquierda"),
+            FringeSide::Right => t("Derecha"),
         }
     }
 
@@ -623,18 +624,18 @@ pub enum FringeStyle {
 impl FringeStyle {
     pub fn label(self) -> &'static str {
         match self {
-            FringeStyle::Cut => "Cortado (puntas abiertas)",
-            FringeStyle::Loop => "Bucle (lazadas)",
+            FringeStyle::Cut => t("Cortado (puntas abiertas)"),
+            FringeStyle::Loop => t("Bucle (lazadas)"),
         }
     }
 
     pub fn hint(self) -> &'static str {
         match self {
             FringeStyle::Cut => {
-                "Cortar la bobina por detrás en cada fila y ahuecar el hilo superior."
+                t("Cortar la bobina por detrás en cada fila y ahuecar el hilo superior.")
             }
             FringeStyle::Loop => {
-                "Sin cortar: el hilo superior queda en bucles (faux chenille en lazadas)."
+                t("Sin cortar: el hilo superior queda en bucles (faux chenille en lazadas).")
             }
         }
     }
@@ -708,19 +709,14 @@ impl FringeParams {
     pub fn production_note(&self, color: usize, object: usize) -> String {
         let acabado = match self.style {
             FringeStyle::Cut => {
-                "cortar por detrás el hilo de bobina en ambos extremos de cada fila de \
-                 satén (sin cortar el anclaje), retirarlo y ahuecar"
+                t("cortar por detrás el hilo de bobina en ambos extremos de cada fila de satén (sin cortar el anclaje), retirarlo y ahuecar")
             }
             FringeStyle::Loop => {
-                "no cortar: dejar los bucles y rematar el hilo superior por detrás"
+                t("no cortar: dejar los bucles y rematar el hilo superior por detrás")
             }
         };
-        format!(
-            "Objeto {} (color {}) es FLECO: tras bordar, {acabado}. \
-             Recomendable usar hilo soluble en agua en la bobina para esta capa.",
-            object + 1,
-            color + 1
-        )
+        tf("Objeto {} (color {}) es FLECO: tras bordar, {}. \
+             Recomendable usar hilo soluble en agua en la bobina para esta capa.", &[&format!("{:}", object + 1), &format!("{:}", color + 1), &format!("{acabado:}")])
     }
 }
 
@@ -907,19 +903,19 @@ impl EmbObject {
     }
     pub fn label(&self) -> &'static str {
         if self.buttonhole {
-            return "Ojal";
+            return t("Ojal");
         }
         match self.kind {
-            ObjKind::Run => "Puntada corrida",
-            ObjKind::TripleRun => "Puntada triple",
-            ObjKind::Bean => "Puntada bean (3x)",
-            ObjKind::Satin => "Línea satén",
-            ObjKind::InputA => "Entrada A (columna satén)",
-            ObjKind::InputB => "Entrada B (columna curva)",
-            ObjKind::InputC => "Entrada C (curva + subcapa)",
-            ObjKind::Fill => "Relleno",
-            ObjKind::Lettering => "Lettering",
-            ObjKind::Fringe => "Flecos (fringe)",
+            ObjKind::Run => t("Puntada corrida"),
+            ObjKind::TripleRun => t("Puntada triple"),
+            ObjKind::Bean => t("Puntada bean (3x)"),
+            ObjKind::Satin => t("Línea satén"),
+            ObjKind::InputA => t("Entrada A (columna satén)"),
+            ObjKind::InputB => t("Entrada B (columna curva)"),
+            ObjKind::InputC => t("Entrada C (curva + subcapa)"),
+            ObjKind::Fill => t("Relleno"),
+            ObjKind::Lettering => t("Lettering"),
+            ObjKind::Fringe => t("Flecos (fringe)"),
         }
     }
 
@@ -3326,7 +3322,7 @@ pub struct TextFillOptions {
 impl Default for TextFillOptions {
     fn default() -> Self {
         TextFillOptions {
-            text: "TEXTO".into(),
+            text: t("TEXTO").into(),
             font: 0,
             size: 7.0,
             line_step: 1.35,
@@ -3981,8 +3977,8 @@ pub enum MirrorAxis {
 impl MirrorAxis {
     pub fn label(self) -> &'static str {
         match self {
-            MirrorAxis::Vertical => "vertical",
-            MirrorAxis::Horizontal => "horizontal",
+            MirrorAxis::Vertical => t("vertical"),
+            MirrorAxis::Horizontal => t("horizontal"),
         }
     }
 }

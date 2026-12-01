@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 //! Vista 3D del diseño sobre una prenda o una tela.
 //!
 //! Es una previsualización ligera y sin dependencias: proyecta las puntadas
@@ -8,6 +8,7 @@
 //! sustituir una muestra real.
 
 use crate::design::{self, Design};
+use crate::i18n::{t, tf};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke};
 
 /// Superficie sobre la que se muestra el bordado.
@@ -23,9 +24,9 @@ impl Fabric {
 
     pub fn label(self) -> &'static str {
         match self {
-            Fabric::Flat => "Tela plana",
-            Fabric::Tee => "Camiseta",
-            Fabric::Towel => "Toalla",
+            Fabric::Flat => t("Tela plana"),
+            Fabric::Tee => t("Camiseta"),
+            Fabric::Towel => t("Toalla"),
         }
     }
 }
@@ -105,7 +106,7 @@ pub fn draw(ui: &mut egui::Ui, design: Option<&Design>, state: &mut View3D) -> e
         painter.text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            "No hay diseño que previsualizar",
+            t("No hay diseño que previsualizar"),
             egui::FontId::proportional(18.0),
             Color32::from_gray(0x9A),
         );
@@ -207,15 +208,11 @@ pub fn draw(ui: &mut egui::Ui, design: Option<&Design>, state: &mut View3D) -> e
     painter.text(
         rect.left_bottom() + egui::vec2(12.0, -12.0),
         egui::Align2::LEFT_BOTTOM,
-        "Arrastra para girar · rueda para acercar",
+        t("Arrastra para girar · rueda para acercar"),
         egui::FontId::proportional(12.0),
         Color32::from_gray(0x8C),
     );
-    let label = format!(
-        "{} · {} puntadas",
-        state.fabric.label(),
-        design.stats.stitch_count
-    );
+    let label = tf("{} · {} puntadas", &[&format!("{:}", state.fabric.label()), &format!("{:}", design.stats.stitch_count)]);
     painter.text(
         rect.right_bottom() + egui::vec2(-12.0, -12.0),
         egui::Align2::RIGHT_BOTTOM,

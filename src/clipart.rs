@@ -5,6 +5,7 @@
 //! y con un tamaño aproximado de 40 mm, de modo que al insertarla cae en el
 //! centro del bastidor. No se necesitan archivos externos ni licencias de
 //! terceros: son formas geométricas propias.
+use crate::i18n::t;
 
 /// Figura de la biblioteca.
 pub struct Clip {
@@ -17,51 +18,51 @@ pub struct Clip {
 pub fn catalog() -> Vec<Clip> {
     vec![
         Clip {
-            name: "Corazón",
+            name: t("Corazón"),
             outline: heart(),
         },
         Clip {
-            name: "Estrella 5",
+            name: t("Estrella 5"),
             outline: star(5, 22.0, 9.0),
         },
         Clip {
-            name: "Estrella 6",
+            name: t("Estrella 6"),
             outline: star(6, 22.0, 11.0),
         },
         Clip {
-            name: "Hoja",
+            name: t("Hoja"),
             outline: leaf(),
         },
         Clip {
-            name: "Lágrima",
+            name: t("Lágrima"),
             outline: teardrop(),
         },
         Clip {
-            name: "Flor",
+            name: t("Flor"),
             outline: flower(8),
         },
         Clip {
-            name: "Nube",
+            name: t("Nube"),
             outline: cloud(),
         },
         Clip {
-            name: "Escudo",
+            name: t("Escudo"),
             outline: shield(),
         },
         Clip {
-            name: "Rombo",
+            name: t("Rombo"),
             outline: polygon(&[(0.0, 22.0), (16.0, 0.0), (0.0, -22.0), (-16.0, 0.0)]),
         },
         Clip {
-            name: "Hexágono",
+            name: t("Hexágono"),
             outline: regular(6, 20.0),
         },
         Clip {
-            name: "Óvalo",
+            name: t("Óvalo"),
             outline: ellipse(24.0, 16.0),
         },
         Clip {
-            name: "Anillo",
+            name: t("Anillo"),
             outline: wavy_ring(20.0, 4.0, 12),
         },
     ]

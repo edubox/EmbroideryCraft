@@ -6,14 +6,15 @@
 use eframe::egui::{self, Ui};
 
 use crate::viewer::{self, StubTool, Tool};
-use crate::{apply_toolbar_group, design, transform_selected, App, Screen, Xf};
+use crate::{apply_toolbar_group, design, i18n, transform_selected, App, Screen, Xf};
+use crate::i18n::{t, tf};
 
 pub fn draw_menu_bar(ui: &mut Ui, app: &mut App) {
-    for menu in [
+    for key in [
         "Archivo", "Editar", "Ver", "Diseño", "Objeto", "Organizar", "Función", "Puntada",
         "Gráficos", "Configuración", "Ventana", "Ayuda",
     ] {
-        ui.menu_button(menu, |ui| match menu {
+        ui.menu_button(t(key), |ui| match key {
             "Archivo" => archivo(ui, app),
             "Editar" => editar(ui, app),
             "Ver" => ver(ui, app),
@@ -41,7 +42,7 @@ fn recompile(app: &mut App) {
 /// Intercambia los dos bordes (A/B) de las columnas seleccionadas.
 fn intercambiar_lados(app: &mut App) {
     if app.edit.selected.is_empty() {
-        app.message = "Selecciona una columna de dos bordes".into();
+        app.message = t("Selecciona una columna de dos bordes").into();
         return;
     }
     app.edit.snapshot();
@@ -69,16 +70,16 @@ fn intercambiar_lados(app: &mut App) {
     }
     if n > 0 {
         recompile(app);
-        app.message = format!("Lados intercambiados en {n} columna(s)");
+        app.message = tf("Lados intercambiados en {} columna(s)", &[&format!("{n:}")]);
     } else {
-        app.message = "La selección no tiene columnas de dos bordes".into();
+        app.message = t("La selección no tiene columnas de dos bordes").into();
     }
 }
 
 /// Aplica una envolvente predefinida: 0 puente, 1 banderín, 2 perspectiva, 3 diamante.
 fn envolvente_preset(app: &mut App, preset: usize) {
     if app.edit.selected.is_empty() {
-        app.message = "Selecciona uno o más objetos para la envolvente".into();
+        app.message = t("Selecciona uno o más objetos para la envolvente").into();
         return;
     }
     app.edit.snapshot();
@@ -156,10 +157,10 @@ fn envolvente_preset(app: &mut App, preset: usize) {
     }
     if n > 0 {
         recompile(app);
-        let nombre = ["Puente", "Banderín", "Perspectiva", "Diamante"][preset.min(3)];
-        app.message = format!("Envolvente «{nombre}» aplicada a {n} objeto(s)");
+        let nombre = [t("Puente"), t("Banderín"), t("Perspectiva"), t("Diamante")][preset.min(3)];
+        app.message = tf("Envolvente «{}» aplicada a {} objeto(s)", &[&format!("{nombre:}"), &format!("{n:}")]);
     } else {
-        app.message = "No se pudo aplicar la envolvente a la selección".into();
+        app.message = t("No se pudo aplicar la envolvente a la selección").into();
     }
 }
 
@@ -168,7 +169,7 @@ fn mostrar_producto(app: &mut App) {
     app.view3d.fabric = crate::preview3d::Fabric::Tee;
     app.view3d.show_fabric = true;
     app.show_3d = true;
-    app.message = "Vista 3D sobre camiseta (elige la prenda en la ventana)".into();
+    app.message = t("Vista 3D sobre camiseta (elige la prenda en la ventana)").into();
 }
 
 /// Muestra el efecto bling (lentejuelas y relieve exagerado) en 3D.
@@ -176,13 +177,13 @@ fn mostrar_bling(app: &mut App) {
     app.show_3d = true;
     app.view3d.relief = 2.0;
     app.show_sequins = true;
-    app.message = "Bling: volumen 3D exagerado y lentejuelas activadas".into();
+    app.message = t("Bling: volumen 3D exagerado y lentejuelas activadas").into();
 }
 
 /// Inserta una parada al inicio de la rama seleccionada.
 fn ramificacion(app: &mut App) {
     if app.edit.objects.is_empty() {
-        app.message = "No hay objetos para ramificar".into();
+        app.message = t("No hay objetos para ramificar").into();
         return;
     }
     let first = app.edit.selected.iter().min().copied().unwrap_or(0);
@@ -198,16 +199,16 @@ fn ramificacion(app: &mut App) {
             index,
             kind: design::StitchFunction::Stop,
         });
-        app.message = format!("Ramificación: parada antes de la puntada {index}");
+        app.message = tf("Ramificación: parada antes de la puntada {}", &[&format!("{index:}")]);
     } else {
-        app.message = "Genera las puntadas antes de ramificar".into();
+        app.message = t("Genera las puntadas antes de ramificar").into();
     }
 }
 
 /// Encoge los rellenos seleccionados para quitar el solape con el contorno.
 fn eliminar_solapamientos(app: &mut App) {
     if app.edit.selected.is_empty() {
-        app.message = "Selecciona rellenos para eliminar solapamientos".into();
+        app.message = t("Selecciona rellenos para eliminar solapamientos").into();
         return;
     }
     app.edit.snapshot();
@@ -222,35 +223,35 @@ fn eliminar_solapamientos(app: &mut App) {
     }
     if n > 0 {
         recompile(app);
-        app.message = format!("Margen interior de {n} relleno(s) ajustado (0,4 mm)");
+        app.message = tf("Margen interior de {} relleno(s) ajustado (0,4 mm)", &[&format!("{n:}")]);
     } else {
-        app.message = "La selección no contiene rellenos".into();
+        app.message = t("La selección no contiene rellenos").into();
     }
 }
 
 fn abrir_compensacion(app: &mut App) {
     app.show_compensation = true;
-    app.message = "Compensación de tracción: ajusta el valor y aplica".into();
+    app.message = t("Compensación de tracción: ajusta el valor y aplica").into();
 }
 
 /// Inserta una función al final de la secuencia.
 fn insertar_funcion(app: &mut App, kind: design::StitchFunction) {
     if let Some(d) = app.design.as_mut() {
         let mark = d.push_function(kind);
-        app.message = format!("{} insertada en la puntada {}", kind.label(), mark.index);
+        app.message = tf("{} insertada en la puntada {}", &[&format!("{:}", kind.label()), &format!("{:}", mark.index)]);
     } else {
-        app.message = "Genera las puntadas antes de insertar funciones".into();
+        app.message = t("Genera las puntadas antes de insertar funciones").into();
     }
 }
 
 fn abrir_dialogo_funcion(app: &mut App, editing: bool) {
     let Some(d) = app.design.as_ref() else {
-        app.message = "No hay diseño".into();
+        app.message = t("No hay diseño").into();
         return;
     };
     if editing {
         let Some(last) = d.functions.last().copied() else {
-            app.message = "No hay funciones que editar".into();
+            app.message = t("No hay funciones que editar").into();
             return;
         };
         app.function_index = last.index;
@@ -269,7 +270,7 @@ fn abrir_dialogo_funcion(app: &mut App, editing: bool) {
 /// Reduce la imagen de referencia a los colores de la paleta de hilo.
 fn preparar_colores_bitmap(app: &mut App) {
     let Some(bm) = app.viewer.bitmap.as_mut() else {
-        app.message = "No hay bitmap de referencia".into();
+        app.message = t("No hay bitmap de referencia").into();
         return;
     };
     if bm.backup.is_none() {
@@ -281,7 +282,7 @@ fn preparar_colores_bitmap(app: &mut App) {
     }
     bm.image = std::sync::Arc::new(viewer::imagen_a_paleta(&bm.image));
     bm.tex = None;
-    app.message = "Bitmap reducido a la paleta de hilo (Quitar recorte lo restaura)".into();
+    app.message = t("Bitmap reducido a la paleta de hilo (Quitar recorte lo restaura)").into();
 }
 
 /// Recorta el bitmap de referencia a los límites del diseño activo.
@@ -290,12 +291,12 @@ fn recortar_bitmap(app: &mut App) {
         d.stats.max_x > d.stats.min_x && d.stats.max_y > d.stats.min_y
     });
     let Some(d) = bounds else {
-        app.message = "No hay un diseño con tamaño para recortar".into();
+        app.message = t("No hay un diseño con tamaño para recortar").into();
         return;
     };
     let (x0, y0, x1, y1) = (d.stats.min_x, d.stats.min_y, d.stats.max_x, d.stats.max_y);
     let Some(bm) = app.viewer.bitmap.as_mut() else {
-        app.message = "No hay bitmap de referencia".into();
+        app.message = t("No hay bitmap de referencia").into();
         return;
     };
     bm.backup = Some(viewer::BitmapBackup {
@@ -305,62 +306,59 @@ fn recortar_bitmap(app: &mut App) {
     });
     if bm.crop_to(x0, y0, x1, y1) {
         bm.tex = None;
-        app.message = "Bitmap recortado a los límites del diseño".into();
+        app.message = t("Bitmap recortado a los límites del diseño").into();
     } else {
         bm.backup = None;
-        app.message = "El diseño no se solapa con el bitmap".into();
+        app.message = t("El diseño no se solapa con el bitmap").into();
     }
 }
 
 fn quitar_recorte_bitmap(app: &mut App) {
     let Some(bm) = app.viewer.bitmap.as_mut() else {
-        app.message = "No hay bitmap de referencia".into();
+        app.message = t("No hay bitmap de referencia").into();
         return;
     };
     if bm.restore_crop() {
         bm.tex = None;
-        app.message = "Recorte deshecho: bitmap original restaurado".into();
+        app.message = t("Recorte deshecho: bitmap original restaurado").into();
     } else {
-        app.message = "No hay un recorte que quitar".into();
+        app.message = t("No hay un recorte que quitar").into();
     }
 }
 
 fn finalizar_recorte(app: &mut App) {
     let Some(bm) = app.viewer.bitmap.as_mut() else {
-        app.message = "No hay bitmap de referencia".into();
+        app.message = t("No hay bitmap de referencia").into();
         return;
     };
     if bm.backup.take().is_some() {
-        app.message = "Recorte finalizado (ya no se puede deshacer)".into();
+        app.message = t("Recorte finalizado (ya no se puede deshacer)").into();
     } else {
-        app.message = "No hay recorte pendiente de finalizar".into();
+        app.message = t("No hay recorte pendiente de finalizar").into();
     }
 }
 
 fn convertir_fuente(app: &mut App) {
     let Some(path) = rfd::FileDialog::new()
-        .add_filter("Tipografías (TTF, OTF)", &["ttf", "otf"])
-        .add_filter("Todos los archivos", &["*"])
-        .set_title("Convertir fuente TrueType")
+        .add_filter(t("Tipografías (TTF, OTF)"), &["ttf", "otf"])
+        .add_filter(t("Todos los archivos"), &["*"])
+        .set_title(t("Convertir fuente TrueType"))
         .pick_file()
     else {
         return;
     };
     match crate::fonts::add_file(&path) {
         Ok(idx) => {
-            app.message = format!(
-                "Fuente convertida y disponible: {} (#{idx})",
-                crate::fonts::name(idx)
-            );
+            app.message = tf("Fuente convertida y disponible: {} (#{})", &[&format!("{:}", crate::fonts::name(idx)), &format!("{idx:}")]);
         }
-        Err(e) => app.message = format!("No se pudo convertir la fuente: {e}"),
+        Err(e) => app.message = tf("No se pudo convertir la fuente: {}", &[&format!("{e:}")]),
     }
 }
 
 /// Añade un taladro circular a cada relleno seleccionado.
 fn add_round_holes(app: &mut App) {
     if app.edit.selected.is_empty() {
-        app.message = "Selecciona un relleno para añadir un taladro".into();
+        app.message = t("Selecciona un relleno para añadir un taladro").into();
         return;
     }
     app.edit.snapshot();
@@ -374,9 +372,9 @@ fn add_round_holes(app: &mut App) {
     }
     if n > 0 {
         recompile(app);
-        app.message = format!("Taladro añadido a {n} objeto(s)");
+        app.message = tf("Taladro añadido a {} objeto(s)", &[&format!("{n:}")]);
     } else {
-        app.message = "No hay rellenos cerrados en la selección".into();
+        app.message = t("No hay rellenos cerrados en la selección").into();
     }
 }
 
@@ -392,7 +390,7 @@ pub(crate) fn set_tool(app: &mut App, tool: Tool) {
 fn mirror_selected(app: &mut App, axis: design::MirrorAxis) {
     let indices = app.edit.selected.clone();
     if indices.is_empty() {
-        app.message = "Selecciona al menos un objeto para fusionar por espejo".into();
+        app.message = t("Selecciona al menos un objeto para fusionar por espejo").into();
         return;
     }
     let mut bb: Option<(f32, f32, f32, f32)> = None;
@@ -405,7 +403,7 @@ fn mirror_selected(app: &mut App, axis: design::MirrorAxis) {
         }
     }
     let Some((x0, y0, x1, y1)) = bb else {
-        app.message = "La selección no tiene geometría que reflejar".into();
+        app.message = t("La selección no tiene geometría que reflejar").into();
         return;
     };
     let at = match axis {
@@ -416,28 +414,22 @@ fn mirror_selected(app: &mut App, axis: design::MirrorAxis) {
     let res = design::mirror_merge(&mut app.edit.objects, &indices, axis, at, 0.75);
     if res.created + res.merged == 0 {
         app.edit.undo.pop();
-        app.message = "Fusión por espejo: no hay objetos válidos en la selección".into();
+        app.message = t("Fusión por espejo: no hay objetos válidos en la selección").into();
         return;
     }
     app.edit.selected = res.selected;
     recompile(app);
-    app.message = format!(
-        "Fusión por espejo ({}): {} copias, {} trazos unidos{}",
-        axis.label(),
-        res.created,
-        res.merged,
-        if res.skipped > 0 {
-            format!(", {} omitidos", res.skipped)
+    app.message = tf("Fusión por espejo ({}): {} copias, {} trazos unidos{}", &[&format!("{:}", axis.label()), &format!("{:}", res.created), &format!("{:}", res.merged), &format!("{:}", if res.skipped > 0 {
+            tf(", {} omitidos", &[&format!("{:}", res.skipped)])
         } else {
             String::new()
-        }
-    );
+        })]);
 }
 
 /// Marca u omite la última puntada de los objetos seleccionados.
 fn set_omit_last_selected(app: &mut App, omit: bool) {
     if app.edit.selected.is_empty() {
-        app.message = "Selecciona al menos un objeto".into();
+        app.message = t("Selecciona al menos un objeto").into();
         return;
     }
     app.edit.snapshot();
@@ -453,14 +445,14 @@ fn set_omit_last_selected(app: &mut App, omit: bool) {
     }
     if n == 0 {
         app.edit.undo.pop();
-        app.message = "Los objetos seleccionados están bloqueados".into();
+        app.message = t("Los objetos seleccionados están bloqueados").into();
         return;
     }
     recompile(app);
     app.message = if omit {
-        format!("Última puntada omitida en {n} objeto(s)")
+        tf("Última puntada omitida en {} objeto(s)", &[&format!("{n:}")])
     } else {
-        format!("Última puntada conservada en {n} objeto(s)")
+        tf("Última puntada conservada en {} objeto(s)", &[&format!("{n:}")])
     };
 }
 
@@ -468,10 +460,10 @@ fn set_omit_last_selected(app: &mut App, omit: bool) {
 /// defecto si no hay selección). Si un objeto tenía el relleno apagado, se
 /// enciende: así el motivo elegido se ve de inmediato en el lienzo.
 pub fn apply_fill_pattern(app: &mut App, pat: usize) {
-    let name = design::FILL_PATTERN_NAMES[pat % 12];
+    let name = t(design::FILL_PATTERN_NAMES[pat % 12]);
     if app.edit.selected.is_empty() {
         app.edit.new_fill_pattern = pat % 12;
-        app.message = format!("Motivo de relleno para objetos nuevos: {name}");
+        app.message = tf("Motivo de relleno para objetos nuevos: {}", &[&format!("{name:}")]);
         return;
     }
     app.edit.snapshot();
@@ -493,25 +485,25 @@ pub fn apply_fill_pattern(app: &mut App, pat: usize) {
     }
     if n == 0 {
         app.edit.undo.pop();
-        app.message = "Los objetos seleccionados están bloqueados".into();
+        app.message = t("Los objetos seleccionados están bloqueados").into();
         return;
     }
     recompile(app);
     app.edit.new_fill_pattern = pat % 12;
     app.message = if turned_on > 0 {
-        format!("Motivo «{name}» aplicado a {n} objeto(s); relleno activado en {turned_on}")
+        tf("Motivo «{}» aplicado a {} objeto(s); relleno activado en {}", &[&format!("{name:}"), &format!("{n:}"), &format!("{turned_on:}")])
     } else {
-        format!("Motivo «{name}» aplicado a {n} objeto(s)")
+        tf("Motivo «{}» aplicado a {} objeto(s)", &[&format!("{name:}"), &format!("{n:}")])
     };
 }
 
 /// Aplica un motivo de contorno a los objetos seleccionados (o al valor por
 /// defecto si no hay selección). Si el contorno estaba apagado, se enciende.
 pub fn apply_outline_pattern(app: &mut App, pat: usize) {
-    let name = design::OUTLINE_PATTERN_NAMES[pat % 12];
+    let name = t(design::OUTLINE_PATTERN_NAMES[pat % 12]);
     if app.edit.selected.is_empty() {
         app.edit.new_outline_pattern = pat % 12;
-        app.message = format!("Motivo de contorno para objetos nuevos: {name}");
+        app.message = tf("Motivo de contorno para objetos nuevos: {}", &[&format!("{name:}")]);
         return;
     }
     app.edit.snapshot();
@@ -532,15 +524,15 @@ pub fn apply_outline_pattern(app: &mut App, pat: usize) {
     }
     if n == 0 {
         app.edit.undo.pop();
-        app.message = "Los objetos seleccionados están bloqueados".into();
+        app.message = t("Los objetos seleccionados están bloqueados").into();
         return;
     }
     recompile(app);
     app.edit.new_outline_pattern = pat % 12;
     app.message = if turned_on > 0 {
-        format!("Contorno «{name}» aplicado a {n} objeto(s); contorno activado en {turned_on}")
+        tf("Contorno «{}» aplicado a {} objeto(s); contorno activado en {}", &[&format!("{name:}"), &format!("{n:}"), &format!("{turned_on:}")])
     } else {
-        format!("Contorno «{name}» aplicado a {n} objeto(s)")
+        tf("Contorno «{}» aplicado a {} objeto(s)", &[&format!("{name:}"), &format!("{n:}")])
     };
 }
 
@@ -556,9 +548,9 @@ pub fn apply_effect(app: &mut App, fx: design::Effect) {
             fx.default_amount()
         };
         app.message = if fx == design::Effect::None {
-            "Efectos desactivados para objetos nuevos".into()
+            t("Efectos desactivados para objetos nuevos").into()
         } else {
-            format!("Efecto «{label}» para objetos nuevos")
+            tf("Efecto «{}» para objetos nuevos", &[&format!("{label:}")])
         };
         return;
     }
@@ -586,14 +578,14 @@ pub fn apply_effect(app: &mut App, fx: design::Effect) {
     }
     if n == 0 {
         app.edit.undo.pop();
-        app.message = "Los objetos seleccionados están bloqueados".into();
+        app.message = t("Los objetos seleccionados están bloqueados").into();
         return;
     }
     recompile(app);
     app.message = if fx == design::Effect::None {
-        format!("Efecto quitado en {n} objeto(s)")
+        tf("Efecto quitado en {} objeto(s)", &[&format!("{n:}")])
     } else {
-        format!("Efecto «{label}» aplicado a {n} objeto(s)")
+        tf("Efecto «{}» aplicado a {} objeto(s)", &[&format!("{label:}"), &format!("{n:}")])
     };
 }
 
@@ -602,9 +594,9 @@ fn set_outline(app: &mut App, on: bool) {
     if app.edit.selected.is_empty() {
         app.edit.new_outline_on = on;
         app.message = if on {
-            "Contorno activado para objetos nuevos".into()
+            t("Contorno activado para objetos nuevos").into()
         } else {
-            "Contorno desactivado para objetos nuevos".into()
+            t("Contorno desactivado para objetos nuevos").into()
         };
         return;
     }
@@ -618,9 +610,9 @@ fn set_outline(app: &mut App, on: bool) {
     }
     recompile(app);
     app.message = if on {
-        "Contorno activado en la selección".into()
+        t("Contorno activado en la selección").into()
     } else {
-        "Contorno desactivado en la selección".into()
+        t("Contorno desactivado en la selección").into()
     };
 }
 
@@ -639,7 +631,7 @@ fn fill_holes_selected(app: &mut App) {
         app.edit.selected.clone()
     };
     if targets.is_empty() {
-        app.message = "No hay agujeros que rellenar".into();
+        app.message = t("No hay agujeros que rellenar").into();
         return;
     }
     if targets
@@ -658,11 +650,11 @@ fn fill_holes_selected(app: &mut App) {
         }
     }
     if removed == 0 {
-        app.message = "No hay agujeros que rellenar".into();
+        app.message = t("No hay agujeros que rellenar").into();
         return;
     }
     recompile(app);
-    app.message = format!("{removed} agujero(s) rellenados");
+    app.message = tf("{} agujero(s) rellenados", &[&format!("{removed:}")]);
 }
 
 /// Activa o quita la puntada de base (laydown) en los rellenos seleccionados
@@ -691,7 +683,7 @@ fn toggle_laydown_selected(app: &mut App) {
             .collect()
     };
     if targets.is_empty() {
-        app.message = "Puntada de base: selecciona un relleno".into();
+        app.message = t("Puntada de base: selecciona un relleno").into();
         return;
     }
     let enable = targets.iter().any(|&i| !app.edit.objects[i].laydown);
@@ -703,9 +695,9 @@ fn toggle_laydown_selected(app: &mut App) {
     }
     recompile(app);
     app.message = if enable {
-        "Puntada de base activada (rejilla cruzada bajo el relleno)".into()
+        t("Puntada de base activada (rejilla cruzada bajo el relleno)").into()
     } else {
-        "Puntada de base desactivada".into()
+        t("Puntada de base desactivada").into()
     };
 }
 
@@ -731,7 +723,7 @@ pub fn blend_selected(app: &mut App) {
         .collect();
     if sel.len() < 2 {
         app.message =
-            "Mezcla: selecciona dos contornos cerrados (rellenos o trazos cerrados)".into();
+            t("Mezcla: selecciona dos contornos cerrados (rellenos o trazos cerrados)").into();
         return;
     }
     let a = app.edit.objects[sel[0]].clone();
@@ -739,7 +731,7 @@ pub fn blend_selected(app: &mut App) {
     let steps = app.edit.blend_steps.clamp(1, 10);
     let objs = design::blend_objects(&a, &b, steps);
     if objs.is_empty() {
-        app.message = "Mezcla: los dos objetos deben ser contornos cerrados".into();
+        app.message = t("Mezcla: los dos objetos deben ser contornos cerrados").into();
         return;
     }
     app.edit.snapshot();
@@ -748,7 +740,7 @@ pub fn blend_selected(app: &mut App) {
     app.edit.objects.extend(objs);
     app.edit.selected = (first..first + n).collect();
     recompile(app);
-    app.message = format!("Mezcla: {n} forma(s) intermedias creadas");
+    app.message = tf("Mezcla: {} forma(s) intermedias creadas", &[&format!("{n:}")]);
 }
 
 /// Activa/desactiva el underlay en la selección (o en los objetos nuevos).
@@ -756,9 +748,9 @@ fn set_underlay(app: &mut App, on: bool) {
     if app.edit.selected.is_empty() {
         app.edit.new_underlay = on;
         app.message = if on {
-            "Underlay activado para objetos nuevos".into()
+            t("Underlay activado para objetos nuevos").into()
         } else {
-            "Underlay desactivado para objetos nuevos".into()
+            t("Underlay desactivado para objetos nuevos").into()
         };
         return;
     }
@@ -772,9 +764,9 @@ fn set_underlay(app: &mut App, on: bool) {
     }
     recompile(app);
     app.message = if on {
-        "Underlay activado en la selección".into()
+        t("Underlay activado en la selección").into()
     } else {
-        "Underlay desactivado en la selección".into()
+        t("Underlay desactivado en la selección").into()
     };
 }
 
@@ -875,17 +867,14 @@ fn convert_to_fringe(app: &mut App, anchor_b: bool) {
     }
     if n == 0 {
         app.edit.undo.pop();
-        app.message = "Solo las columnas o líneas satén se pueden convertir en flecos".into();
+        app.message = t("Solo las columnas o líneas satén se pueden convertir en flecos").into();
         return;
     }
     recompile(app);
     app.message = if over {
-        format!(
-            "{n} objeto(s) convertidos en flecos. El largo supera {:.1} mm: se recortará al compilar.",
-            crate::machine::MAX_STITCH_MM
-        )
+        tf("{} objeto(s) convertidos en flecos. El largo supera {} mm: se recortará al compilar.", &[&format!("{n:}"), &format!("{:.1}", crate::machine::MAX_STITCH_MM)])
     } else {
-        format!("{n} objeto(s) convertidos en flecos")
+        tf("{} objeto(s) convertidos en flecos", &[&format!("{n:}")])
     };
 }
 
@@ -1164,7 +1153,7 @@ fn group_selected(app: &mut App) {
             }
         }
     }
-    app.message = format!("Grupo {gid} creado");
+    app.message = tf("Grupo {} creado", &[&format!("{gid:}")]);
 }
 
 fn ungroup_selected(app: &mut App) {
@@ -1177,7 +1166,7 @@ fn ungroup_selected(app: &mut App) {
             o.group = 0;
         }
     }
-    app.message = "Grupo disuelto".into();
+    app.message = t("Grupo disuelto").into();
 }
 
 pub(crate) fn lock_selected(app: &mut App) {
@@ -1192,7 +1181,7 @@ pub(crate) fn lock_selected(app: &mut App) {
         }
     }
     app.edit.selected.clear();
-    app.message = "Objetos bloqueados".into();
+    app.message = t("Objetos bloqueados").into();
 }
 
 fn unlock_all(app: &mut App) {
@@ -1203,7 +1192,7 @@ fn unlock_all(app: &mut App) {
             n += 1;
         }
     }
-    app.message = format!("{n} objeto(s) desbloqueado(s)");
+    app.message = tf("{} objeto(s) desbloqueado(s)", &[&format!("{n:}")]);
 }
 
 pub(crate) fn sequence_by_selection(app: &mut App) {
@@ -1225,7 +1214,7 @@ pub(crate) fn sequence_by_selection(app: &mut App) {
     }
     app.edit.objects = out;
     app.edit.selected = (0..n).collect();
-    app.message = "Secuencia ajustada al orden de selección".into();
+    app.message = t("Secuencia ajustada al orden de selección").into();
     recompile(app);
 }
 
@@ -1233,7 +1222,7 @@ pub(crate) fn sequence_by_color(app: &mut App) {
     app.edit.snapshot();
     app.edit.objects.sort_by_key(|o| o.color);
     app.edit.selected.clear();
-    app.message = "Secuencia ordenada por color".into();
+    app.message = t("Secuencia ordenada por color").into();
     recompile(app);
 }
 
@@ -1293,14 +1282,14 @@ pub(crate) fn sequence_nearest(app: &mut App) {
 
     app.edit.objects = out;
     app.edit.selected.clear();
-    app.message = "Secuencia reordenada por unión más cercana".into();
+    app.message = t("Secuencia reordenada por unión más cercana").into();
     recompile(app);
 }
 
 /// Redwork: convierte la selección en contorno corrido de un solo color.
 fn redwork_selected(app: &mut App) {
     if app.edit.selected.is_empty() {
-        app.message = "Selecciona al menos un objeto".into();
+        app.message = t("Selecciona al menos un objeto").into();
         return;
     }
     app.edit.snapshot();
@@ -1320,22 +1309,22 @@ fn redwork_selected(app: &mut App) {
         }
     }
     recompile(app);
-    app.message = format!("Redwork aplicado a {n} objeto(s)");
+    app.message = tf("Redwork aplicado a {} objeto(s)", &[&format!("{n:}")]);
 }
 
 fn make_current_props(app: &mut App) {
     let Some(&i) = app.edit.selected.first() else {
-        app.message = "Selecciona un objeto para copiar sus propiedades".into();
+        app.message = t("Selecciona un objeto para copiar sus propiedades").into();
         return;
     };
     let Some(o) = app.edit.objects.get(i) else { return };
     app.current_style = Some(crate::ObjStyle::from_object(o));
-    app.message = "Propiedades actuales copiadas del objeto".into();
+    app.message = t("Propiedades actuales copiadas del objeto").into();
 }
 
 fn apply_current_props(app: &mut App) {
     let Some(style) = app.current_style else {
-        app.message = "Primero usa «Hacer propiedades actuales»".into();
+        app.message = t("Primero usa «Hacer propiedades actuales»").into();
         return;
     };
     app.apply_style(style);
@@ -1353,7 +1342,7 @@ fn new_colorway(app: &mut App) {
     app.edit.colorways.insert(at, shifted);
     app.edit.active_colorway = at;
     app.edit.manual_threads = true;
-    app.message = format!("Colorway {} creado", at + 1);
+    app.message = tf("Colorway {} creado", &[&format!("{:}", at + 1)]);
 }
 
 fn duplicate_colorway(app: &mut App) {
@@ -1362,18 +1351,18 @@ fn duplicate_colorway(app: &mut App) {
     app.edit.colorways.insert(at, cw);
     app.edit.active_colorway = at;
     app.edit.manual_threads = true;
-    app.message = format!("Colorway duplicado como {}", at + 1);
+    app.message = tf("Colorway duplicado como {}", &[&format!("{:}", at + 1)]);
 }
 
 fn delete_colorway(app: &mut App) {
     if app.edit.colorways.len() <= 1 {
-        app.message = "Debe quedar al menos un colorway".into();
+        app.message = t("Debe quedar al menos un colorway").into();
         return;
     }
     let i = app.edit.active_colorway.min(app.edit.colorways.len() - 1);
     app.edit.colorways.remove(i);
     app.edit.active_colorway = app.edit.active_colorway.min(app.edit.colorways.len() - 1);
-    app.message = "Colorway eliminado".into();
+    app.message = t("Colorway eliminado").into();
 }
 
 fn align_selected(app: &mut App, mode: u8) {
@@ -1415,18 +1404,18 @@ fn align_selected(app: &mut App, mode: u8) {
 
 fn palette_menu(ui: &mut Ui, app: &mut App) {
     if app.edit.selected.is_empty() {
-        ui.label("Sin objetos seleccionados");
+        ui.label( t("Sin objetos seleccionados") );
         return;
     }
-    ui.label("Color de hilo:");
+    ui.label( t("Color de hilo:") );
     let idxs = app.edit.selected.clone();
     let mut picked = None;
     ui.horizontal_wrapped(|ui| {
         for (i, c) in design::DEFAULT_PALETTE.iter().enumerate() {
-            let b = egui::Button::new("  ")
+            let b = egui::Button::new( t("  ") )
                 .fill(egui::Color32::from_rgb(c[0], c[1], c[2]))
                 .min_size(egui::vec2(18.0, 16.0));
-            if ui.add(b).on_hover_text(format!("Color {}", i + 1)).clicked() {
+            if ui.add(b).on_hover_text(tf("Color {}", &[&format!("{:}", i + 1)])).clicked() {
                 picked = Some(i);
             }
         }
@@ -1446,15 +1435,15 @@ fn palette_menu(ui: &mut Ui, app: &mut App) {
 // ── Menús ─────────────────────────────────────────────────────────────
 
 fn archivo(ui: &mut Ui, app: &mut App) {
-    if ui.button("Nuevo diseño").clicked() {
+    if ui.button( t("Nuevo diseño") ).clicked() {
         app.new_document();
         app.screen = Screen::Editor;
         ui.close_menu();
     }
-    ui.menu_button("Nuevo de plantilla", |ui| {
+    ui.menu_button( t("Nuevo de plantilla") , |ui| {
         let cat = crate::clipart::catalog();
         for (i, clip) in cat.iter().enumerate() {
-            if ui.button(clip.name).clicked() {
+            if ui.button(t(clip.name)).clicked() {
                 app.new_document();
                 app.screen = Screen::Editor;
                 crate::add_clipart(app, i);
@@ -1464,7 +1453,7 @@ fn archivo(ui: &mut Ui, app: &mut App) {
         let plantillas = App::listar_plantillas();
         if !plantillas.is_empty() {
             ui.separator();
-            ui.label("Plantillas guardadas:");
+            ui.label(t("Plantillas guardadas:").to_string());
             for (path, name) in plantillas {
                 if ui
                     .button(name)
@@ -1477,18 +1466,18 @@ fn archivo(ui: &mut Ui, app: &mut App) {
             }
         }
     });
-    if ui.button("Abrir...   (dst, exp, pes, pec, jef, vp3, xxx, hus, sew, pcs, u01, shv, jpx)").clicked() {
+    if ui.button( t("Abrir...   (dst, exp, pes, pec, jef, vp3, xxx, hus, sew, pcs, u01, shv, jpx)") ).clicked() {
         app.open_file_dialog();
         ui.close_menu();
     }
-    ui.menu_button("Abrir reciente", |ui| {
+    ui.menu_button( t("Abrir reciente") , |ui| {
         let entries: Vec<(std::path::PathBuf, String)> = app
             .recent
             .iter()
             .map(|e| (e.path.clone(), e.name.clone()))
             .collect();
         if entries.is_empty() {
-            ui.label("(sin archivos recientes)");
+            ui.label(t("(sin archivos recientes)").to_string());
         }
         let mut pending: Option<std::path::PathBuf> = None;
         for (path, name) in &entries {
@@ -1505,135 +1494,127 @@ fn archivo(ui: &mut Ui, app: &mut App) {
             app.open_recent(&p);
         }
         ui.separator();
-        if ui.button("Cargar diseño de ejemplo").clicked() {
+        if ui.button(t("Cargar diseño de ejemplo")).clicked() {
             app.set_sample_design();
             ui.close_menu();
         }
     });
-    if ui.button("Cerrar").clicked() {
+    if ui.button( t("Cerrar") ).clicked() {
         let active = app.active_doc;
         app.request_close(active);
         ui.close_menu();
     }
-    if ui.button("Cerrar todo").clicked() {
+    if ui.button( t("Cerrar todo") ).clicked() {
         app.request_close_all();
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Guardar").clicked() {
+    if ui.button( t("Guardar") ).clicked() {
         app.save_document();
         ui.close_menu();
     }
-    if ui.button("Guardar como...").clicked() {
+    if ui.button( t("Guardar como...") ).clicked() {
         app.save_file_dialog();
         ui.close_menu();
     }
-    if ui.button("Guardar como plantilla...").clicked() {
+    if ui.button( t("Guardar como plantilla...") ).clicked() {
         app.save_template("plantilla");
         ui.close_menu();
     }
-    if ui.button("Guardar como plantilla de monograma...").clicked() {
+    if ui.button( t("Guardar como plantilla de monograma...") ).clicked() {
         app.save_template("monograma");
         ui.close_menu();
     }
-    if ui.button("Guardar como plantilla de equipo...").clicked() {
+    if ui.button( t("Guardar como plantilla de equipo...") ).clicked() {
         app.save_template("equipo");
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Imprimir...").clicked() {
+    if ui.button( t("Imprimir...") ).clicked() {
         app.show_print_preview = true;
         ui.close_menu();
     }
-    if ui.button("Vista previa de impresión...").clicked() {
+    if ui.button( t("Vista previa de impresión...") ).clicked() {
         app.show_print_preview = true;
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Importar bordado...").clicked() {
+    if ui.button( t("Importar bordado...") ).clicked() {
         app.open_file_dialog();
         ui.close_menu();
     }
-    if ui.button("Importar gráfico...").clicked() {
+    if ui.button( t("Importar gráfico...") ).clicked() {
         app.import_graphic_dialog();
         ui.close_menu();
     }
-    if ui.button("Exportar archivo de máquina...").clicked() {
+    if ui.button( t("Exportar archivo de máquina...") ).clicked() {
         app.save_file_dialog();
         ui.close_menu();
     }
-    if ui.button("Generar salidas...").clicked() {
+    if ui.button( t("Generar salidas...") ).clicked() {
         app.generate_outputs_dialog();
         ui.close_menu();
     }
     if ui
-        .button("Exportar para Caydo (PES + DST + EXP)...")
-        .on_hover_text("Copia los tres formatos al USB con nombres 8.3")
+        .button(t("Exportar para Caydo (PES + DST + EXP)..."))
+        .on_hover_text( t("Copia los tres formatos al USB con nombres 8.3") )
         .clicked()
     {
         app.export_caydo_dialog();
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Dividir en varios bastidores...").clicked() {
+    if ui.button( t("Dividir en varios bastidores...") ).clicked() {
         app.show_split = true;
         ui.close_menu();
     }
-    if ui.button("Conversión por lotes...").clicked() {
+    if ui.button( t("Conversión por lotes...") ).clicked() {
         app.show_batch = true;
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Enviar a máquina (Stitch Manager)...").clicked() {
+    if ui.button( t("Enviar a máquina (Stitch Manager)...") ).clicked() {
         app.show_send = true;
         ui.close_menu();
     }
-    if ui.button("Enviar a cola...").clicked() {
+    if ui.button( t("Enviar a cola...") ).clicked() {
         app.send_to_queue();
         ui.close_menu();
     }
-    if ui.button("Exportar diseño como vector...").clicked() {
+    if ui.button( t("Exportar diseño como vector...") ).clicked() {
         app.export_svg_dialog();
         ui.close_menu();
     }
-    if ui.button("Capturar diseño como bitmap...").clicked() {
+    if ui.button( t("Capturar diseño como bitmap...") ).clicked() {
         app.export_png_dialog();
         ui.close_menu();
     }
     if ui
-        .button("Guardar hoja de producción...")
-        .on_hover_text("Texto con las instrucciones de los objetos Flecos")
+        .button(t("Guardar hoja de producción..."))
+        .on_hover_text( t("Texto con las instrucciones de los objetos Flecos") )
         .clicked()
     {
         app.save_production_sheet_dialog();
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Propiedades del diseño...").clicked() {
+    if ui.button( t("Propiedades del diseño...") ).clicked() {
         app.message = if let Some(d) = &app.design {
-            format!(
-                "Propiedades — {}: {} puntadas, {} saltos, {} cambios de color, {:.1} × {:.1} mm",
-                d.name,
-                d.stats.stitch_count,
-                d.stats.jump_count,
-                d.stats.color_changes,
-                d.stats.width_mm(),
-                d.stats.height_mm()
-            )
+            tf("Propiedades — {}: {} puntadas, {} saltos, {} cambios de color, {} × {} mm", &[&format!("{:}", d.name), &format!("{:}", d.stats.stitch_count), &format!("{:}", d.stats.jump_count), &format!("{:}", d.stats.color_changes), &format!("{:.1}", d.stats.width_mm()), &format!("{:.1}", d.stats.height_mm())])
         } else {
-            "Diseño vacío".into()
+            t("Diseño vacío").into()
         };
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Salir").clicked() {
+    if ui.button( t("Salir") ).clicked() {
         std::process::exit(0);
     }
 }
 
 fn editar(ui: &mut Ui, app: &mut App) {
     if ui
-        .add_enabled(!app.edit.undo.is_empty(), egui::Button::new("Deshacer   Ctrl+Z"))
+        .add_enabled(!app.edit.undo.is_empty(), egui::Button::new( t("Deshacer   Ctrl+Z") ))
         .clicked()
     {
         if app.edit.undo() {
@@ -1642,7 +1623,7 @@ fn editar(ui: &mut Ui, app: &mut App) {
         ui.close_menu();
     }
     if ui
-        .add_enabled(!app.edit.redo.is_empty(), egui::Button::new("Rehacer   Ctrl+Y"))
+        .add_enabled(!app.edit.redo.is_empty(), egui::Button::new( t("Rehacer   Ctrl+Y") ))
         .clicked()
     {
         if app.edit.redo() {
@@ -1652,18 +1633,18 @@ fn editar(ui: &mut Ui, app: &mut App) {
     }
     ui.separator();
     let sel = !app.edit.selected.is_empty();
-    if ui.add_enabled(sel, egui::Button::new("Cortar   Ctrl+X")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Cortar   Ctrl+X") )).clicked() {
         app.edit.copy_selection();
         if app.edit.delete_selection() {
             recompile(app);
         }
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Copiar   Ctrl+C")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Copiar   Ctrl+C") )).clicked() {
         app.edit.copy_selection();
         ui.close_menu();
     }
-    if ui.button("Pegar   Ctrl+V").clicked() {
+    if ui.button( t("Pegar   Ctrl+V") ).clicked() {
         if app.edit.paste() {
             recompile(app);
         }
@@ -1672,7 +1653,7 @@ fn editar(ui: &mut Ui, app: &mut App) {
     if ui
         .add_enabled(
             !app.edit.clipboard.is_empty(),
-            egui::Button::new("Pegar después del seleccionado"),
+            egui::Button::new( t("Pegar después del seleccionado") ),
         )
         .clicked()
     {
@@ -1681,11 +1662,11 @@ fn editar(ui: &mut Ui, app: &mut App) {
         }
         ui.close_menu();
     }
-    ui.menu_button("Pegar especial", |ui| {
+    ui.menu_button( t("Pegar especial") , |ui| {
         if ui
             .add_enabled(
                 !app.edit.clipboard.is_empty(),
-                egui::Button::new("Pegar en su lugar"),
+                egui::Button::new(t("Pegar en su lugar")),
             )
             .clicked()
         {
@@ -1697,7 +1678,7 @@ fn editar(ui: &mut Ui, app: &mut App) {
         if ui
             .add_enabled(
                 !app.edit.clipboard.is_empty(),
-                egui::Button::new("Pegar en el centro"),
+                egui::Button::new(t("Pegar en el centro")),
             )
             .clicked()
         {
@@ -1709,7 +1690,7 @@ fn editar(ui: &mut Ui, app: &mut App) {
         if ui
             .add_enabled(
                 !app.edit.clipboard.is_empty(),
-                egui::Button::new("Pegar con desplazamiento..."),
+                egui::Button::new(t("Pegar con desplazamiento...")),
             )
             .clicked()
         {
@@ -1717,109 +1698,109 @@ fn editar(ui: &mut Ui, app: &mut App) {
             ui.close_menu();
         }
     });
-    if ui.add_enabled(sel, egui::Button::new("Duplicar")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Duplicar") )).clicked() {
         duplicate(app);
         ui.close_menu();
     }
     if ui
-        .add_enabled(sel, egui::Button::new("Duplicar con desplazamiento"))
+        .add_enabled(sel, egui::Button::new( t("Duplicar con desplazamiento") ))
         .clicked()
     {
         duplicate(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Borrar   Supr")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Borrar   Supr") )).clicked() {
         if app.edit.delete_selection() {
             recompile(app);
         }
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Seleccionar todo   Ctrl+A").clicked() {
+    if ui.button( t("Seleccionar todo   Ctrl+A") ).clicked() {
         app.edit.select_all();
         ui.close_menu();
     }
-    if ui.button("Deseleccionar todo   Esc").clicked() {
+    if ui.button( t("Deseleccionar todo   Esc") ).clicked() {
         app.edit.selected.clear();
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Seleccionar por color")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Seleccionar por color") )).clicked() {
         select_by_color(app);
         ui.close_menu();
     }
     if ui
-        .add_enabled(sel, egui::Button::new("Seleccionar por tipo de puntada"))
+        .add_enabled(sel, egui::Button::new( t("Seleccionar por tipo de puntada") ))
         .clicked()
     {
         select_by_kind(app);
         ui.close_menu();
     }
     ui.separator();
-    ui.menu_button("Cerrar forma", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Con línea recta")).clicked() {
+    ui.menu_button( t("Cerrar forma") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Con línea recta"))).clicked() {
             close_selected(app, false);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Con curva")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Con curva"))).clicked() {
             close_selected(app, true);
             ui.close_menu();
         }
     });
-    ui.menu_button("Invertir", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Invertir curvas")).clicked() {
+    ui.menu_button( t("Invertir") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Invertir curvas"))).clicked() {
             reverse_selected(app);
             ui.close_menu();
         }
         if ui
-            .add_enabled(sel, egui::Button::new("Intercambiar lados"))
+            .add_enabled(sel, egui::Button::new(t("Intercambiar lados")))
             .clicked()
         {
             intercambiar_lados(app);
             ui.close_menu();
         }
     });
-    if ui.add_enabled(sel, egui::Button::new("Suavizar curvas")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Suavizar curvas") )).clicked() {
         smooth_selected(app);
         ui.close_menu();
     }
-    ui.menu_button("Transformar", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Espejo horizontal")).clicked() {
+    ui.menu_button( t("Transformar") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Espejo horizontal"))).clicked() {
             transform_selected(&mut app.edit, Xf::MirrorH);
             recompile(app);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Espejo vertical")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Espejo vertical"))).clicked() {
             transform_selected(&mut app.edit, Xf::MirrorV);
             recompile(app);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Girar 90° ⟲")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Girar 90° ⟲"))).clicked() {
             transform_selected(&mut app.edit, Xf::RotNeg90);
             recompile(app);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Girar 90° ⟳")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Girar 90° ⟳"))).clicked() {
             transform_selected(&mut app.edit, Xf::Rot90);
             recompile(app);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Escala +10%")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Escala +10%"))).clicked() {
             transform_selected(&mut app.edit, Xf::Scale(1.1, 1.1));
             recompile(app);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Escala −10%")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Escala −10%"))).clicked() {
             transform_selected(&mut app.edit, Xf::Scale(0.9, 0.9));
             recompile(app);
             ui.close_menu();
         }
-        if ui.button("Transformar con valores...").clicked() {
+        if ui.button(t("Transformar con valores...")).clicked() {
             app.show_transform = true;
             ui.close_menu();
         }
     });
-    ui.menu_button("Envolvente", |ui| {
-        for (i, nombre) in ["Puente", "Banderín", "Perspectiva", "Diamante"]
+    ui.menu_button( t("Envolvente") , |ui| {
+        for (i, nombre) in [t("Puente"), t("Banderín"), t("Perspectiva"), t("Diamante")]
             .iter()
             .enumerate()
         {
@@ -1829,238 +1810,228 @@ fn editar(ui: &mut Ui, app: &mut App) {
             }
         }
     });
-    ui.menu_button("Mostrar", |ui| {
-        ui.checkbox(&mut app.viewer.show_grid, "Cuadrícula");
-        ui.checkbox(&mut app.viewer.show_rulers, "Reglas y guías");
-        ui.checkbox(&mut app.viewer.show_stitches, "Puntadas");
-        ui.checkbox(&mut app.edit.view_nodes, "Nodos");
-        ui.checkbox(&mut app.edit.view_stitch_angles, "Ángulos de puntada");
-        ui.checkbox(&mut app.edit.view_entry_exit, "Entrada/salida");
+    ui.menu_button( t("Mostrar") , |ui| {
+        ui.checkbox(&mut app.viewer.show_grid, t("Cuadrícula"));
+        ui.checkbox(&mut app.viewer.show_rulers, t("Reglas y guías"));
+        ui.checkbox(&mut app.viewer.show_stitches, t("Puntadas"));
+        ui.checkbox(&mut app.edit.view_nodes, t("Nodos"));
+        ui.checkbox(&mut app.edit.view_stitch_angles, t("Ángulos de puntada"));
+        ui.checkbox(&mut app.edit.view_entry_exit, t("Entrada/salida"));
         ui.checkbox(
             &mut app.edit.view_stitch_order,
-            "Orden y sentido de costura",
+            t("Orden y sentido de costura"),
         );
     });
-    ui.menu_button("Zoom", |ui| {
-        if ui.button("Zoom ➕").clicked() {
+    ui.menu_button( t("Zoom") , |ui| {
+        if ui.button(t("Zoom ➕")).clicked() {
             app.viewer.zoom_in();
             ui.close_menu();
         }
-        if ui.button("Zoom ➖").clicked() {
+        if ui.button(t("Zoom ➖")).clicked() {
             app.viewer.zoom_out();
             ui.close_menu();
         }
-        if ui.button("Zoom 100%").clicked() {
+        if ui.button(t("Zoom 100%")).clicked() {
             app.viewer.reset();
             ui.close_menu();
         }
-        if ui.button("Ajustar a la ventana").clicked() {
+        if ui.button(t("Ajustar a la ventana")).clicked() {
             fit_design(app);
             ui.close_menu();
         }
-        if ui.button("Zoom a la selección").clicked() {
+        if ui.button(t("Zoom a la selección")).clicked() {
             zoom_selected(app);
             ui.close_menu();
         }
     });
-    if ui.button("Pan").clicked() {
+    if ui.button( t("Pan") ).clicked() {
         set_tool(app, Tool::Pan);
         ui.close_menu();
     }
-    if ui.button("Vista anterior").clicked() {
+    if ui.button( t("Vista anterior") ).clicked() {
         if app.viewer.previous_view() {
-            app.message = "Vista anterior restaurada".into();
+            app.message = t("Vista anterior restaurada").into();
         } else {
-            app.message = "No hay una vista anterior guardada".into();
+            app.message = t("No hay una vista anterior guardada").into();
         }
         ui.close_menu();
     }
 }
 
 fn ver(ui: &mut Ui, app: &mut App) {
-    if ui.button("Zoom ➕  (más cerca)").clicked() {
+    if ui.button( t("Zoom ➕  (más cerca)") ).clicked() {
         app.viewer.zoom_in();
         ui.close_menu();
     }
-    if ui.button("Zoom ➖  (más lejos)").clicked() {
+    if ui.button( t("Zoom ➖  (más lejos)") ).clicked() {
         app.viewer.zoom_out();
         ui.close_menu();
     }
-    if ui.button("Zoom 100%  (centrar)").clicked() {
+    if ui.button( t("Zoom 100%  (centrar)") ).clicked() {
         app.viewer.reset();
         ui.close_menu();
     }
-    if ui.button("Ajustar a la ventana").clicked() {
+    if ui.button( t("Ajustar a la ventana") ).clicked() {
         fit_design(app);
         ui.close_menu();
     }
-    if ui.button("Zoom a la selección").clicked() {
+    if ui.button( t("Zoom a la selección") ).clicked() {
         zoom_selected(app);
         ui.close_menu();
     }
-    if ui.button("Zoom al bastidor").clicked() {
+    if ui.button( t("Zoom al bastidor") ).clicked() {
         app.viewer.fit_hoop();
         ui.close_menu();
     }
-    if ui.button("Pan").clicked() {
+    if ui.button( t("Pan") ).clicked() {
         set_tool(app, Tool::Pan);
         ui.close_menu();
     }
     ui.separator();
-    ui.checkbox(&mut app.viewer.show_grid, "Mostrar cuadrícula");
+    ui.checkbox(&mut app.viewer.show_grid, t("Mostrar cuadrícula") );
     ui.checkbox(
-        &mut app.viewer.show_hoop,
-        "Mostrar límite del bastidor (guía azul)",
+        &mut app.viewer.show_hoop, t("Mostrar límite del bastidor (guía azul)") ,
     );
-    ui.checkbox(&mut app.viewer.show_rulers, "Mostrar reglas y guías");
-    ui.checkbox(&mut app.viewer.show_stitches, "Mostrar puntadas");
-    ui.checkbox(&mut app.edit.view_nodes, "Mostrar nodos");
-    ui.checkbox(&mut app.edit.view_stitch_angles, "Mostrar ángulos de puntada");
-    ui.checkbox(&mut app.edit.view_entry_exit, "Mostrar entrada/salida");
+    ui.checkbox(&mut app.viewer.show_rulers, t("Mostrar reglas y guías") );
+    ui.checkbox(&mut app.viewer.show_stitches, t("Mostrar puntadas") );
+    ui.checkbox(&mut app.edit.view_nodes, t("Mostrar nodos") );
+    ui.checkbox(&mut app.edit.view_stitch_angles, t("Mostrar ángulos de puntada") );
+    ui.checkbox(&mut app.edit.view_entry_exit, t("Mostrar entrada/salida") );
     ui.checkbox(
-        &mut app.edit.view_stitch_order,
-        "Mostrar orden y sentido de costura",
+        &mut app.edit.view_stitch_order, t("Mostrar orden y sentido de costura") ,
     );
-    if ui.button("Orden de puntada…").clicked() {
+    if ui.button( t("Orden de puntada…") ).clicked() {
         app.show_sequence = true;
         app.edit.view_stitch_order = true;
         ui.close_menu();
     }
-    ui.checkbox(&mut app.viewer.show_outlines, "Mostrar contornos");
-    ui.checkbox(&mut app.viewer.show_needle_points, "Mostrar puntos de aguja");
-    ui.checkbox(&mut app.viewer.show_jumps, "Mostrar conectores");
-    ui.checkbox(&mut app.viewer.show_functions, "Mostrar funciones");
-    ui.checkbox(&mut app.viewer.show_repeats, "Mostrar repeticiones");
+    ui.checkbox(&mut app.viewer.show_outlines, t("Mostrar contornos") );
+    ui.checkbox(&mut app.viewer.show_needle_points, t("Mostrar puntos de aguja") );
+    ui.checkbox(&mut app.viewer.show_jumps, t("Mostrar conectores") );
+    ui.checkbox(&mut app.viewer.show_functions, t("Mostrar funciones") );
+    ui.checkbox(&mut app.viewer.show_repeats, t("Mostrar repeticiones") );
     if let Some(bm) = app.viewer.bitmap.as_mut() {
-        ui.checkbox(&mut bm.visible, "Mostrar bitmaps");
-    } else if ui.button("Importar gráfico...").clicked() {
+        ui.checkbox(&mut bm.visible, t("Mostrar bitmaps") );
+    } else if ui.button( t("Importar gráfico...") ).clicked() {
         app.import_graphic_dialog();
         ui.close_menu();
     }
-    ui.checkbox(&mut app.viewer.show_vectors, "Mostrar vectores");
-    ui.checkbox(&mut app.viewer.dim_background, "Atenuar fondo");
-    if ui.button("Mostrar producto").clicked() {
+    ui.checkbox(&mut app.viewer.show_vectors, t("Mostrar vectores") );
+    ui.checkbox(&mut app.viewer.dim_background, t("Atenuar fondo") );
+    if ui.button( t("Mostrar producto") ).clicked() {
         mostrar_producto(app);
         ui.close_menu();
     }
-    if ui.button("Mostrar bling").clicked() {
+    if ui.button( t("Mostrar bling") ).clicked() {
         mostrar_bling(app);
         ui.close_menu();
     }
-    if ui.button("Voltear lentejuelas").clicked() {
+    if ui.button( t("Voltear lentejuelas") ).clicked() {
         app.flip_sequins();
         ui.close_menu();
     }
     ui.separator();
-    ui.menu_button("Ajustar (snap)", |ui| {
-        ui.checkbox(&mut app.viewer.snap_grid, "A la cuadrícula");
-        ui.checkbox(&mut app.viewer.snap_guides, "A las guías");
-        ui.checkbox(&mut app.viewer.snap_objects, "A los objetos");
+    ui.menu_button( t("Ajustar (snap)") , |ui| {
+        ui.checkbox(&mut app.viewer.snap_grid, t("A la cuadrícula"));
+        ui.checkbox(&mut app.viewer.snap_guides, t("A las guías"));
+        ui.checkbox(&mut app.viewer.snap_objects, t("A los objetos"));
     });
-    ui.menu_button("Unidades", |ui| {
+    ui.menu_button( t("Unidades") , |ui| {
         let mut units = app.viewer.units;
-        ui.selectable_value(&mut units, viewer::Units::Metric, "Métrico (mm)");
-        ui.selectable_value(&mut units, viewer::Units::Imperial, "Imperial (pulgadas)");
+        ui.selectable_value(&mut units, viewer::Units::Metric, t("Métrico (mm)"));
+        ui.selectable_value(&mut units, viewer::Units::Imperial, t("Imperial (pulgadas)"));
         if units != app.viewer.units {
             app.viewer.units = units;
-            app.message = format!("Unidades: {}", units.name());
+            app.message = tf("Unidades: {}", &[&format!("{:}", units.name())]);
         }
     });
     ui.separator();
-    ui.checkbox(&mut app.viewer.trueview, "TrueView");
+    ui.checkbox(&mut app.viewer.trueview, t("TrueView") );
     if ui
-        .checkbox(&mut app.split_view, "Dividir la ventana en dos vistas")
+        .checkbox(&mut app.split_view, t("Dividir la ventana en dos vistas"))
         .changed()
     {
         app.message = if app.split_view {
-            "Vistas divididas: izquierda editable, derecha de referencia".into()
+            t("Vistas divididas: izquierda editable, derecha de referencia").into()
         } else {
-            "Vista única".into()
+            t("Vista única").into()
         };
     }
-    if ui.button("Vista 3D (prenda)...").clicked() {
+    if ui.button( t("Vista 3D (prenda)...") ).clicked() {
         app.show_3d = true;
         ui.close_menu();
     }
-    if ui.button("Reproductor de puntadas...").clicked() {
+    if ui.button( t("Reproductor de puntadas...") ).clicked() {
         app.show_player = true;
         ui.close_menu();
     }
-    if ui.button("Actualizar pantalla").clicked() {
+    if ui.button( t("Actualizar pantalla") ).clicked() {
         ui.ctx().request_repaint();
-        app.message = "Pantalla actualizada".into();
+        app.message = t("Pantalla actualizada").into();
         ui.close_menu();
     }
 }
 
 fn diseno(ui: &mut Ui, app: &mut App) {
-    if ui.button("Propiedades del diseño...").clicked() {
+    if ui.button( t("Propiedades del diseño...") ).clicked() {
         app.message = if let Some(d) = &app.design {
-            format!(
-                "Propiedades — {}: {} puntadas, {} saltos, {} cambios de color, {:.1} × {:.1} mm",
-                d.name,
-                d.stats.stitch_count,
-                d.stats.jump_count,
-                d.stats.color_changes,
-                d.stats.width_mm(),
-                d.stats.height_mm()
-            )
+            tf("Propiedades — {}: {} puntadas, {} saltos, {} cambios de color, {} × {} mm", &[&format!("{:}", d.name), &format!("{:}", d.stats.stitch_count), &format!("{:}", d.stats.jump_count), &format!("{:}", d.stats.color_changes), &format!("{:.1}", d.stats.width_mm()), &format!("{:.1}", d.stats.height_mm())])
         } else {
-            "Diseño vacío".into()
+            t("Diseño vacío").into()
         };
         ui.close_menu();
     }
-    if ui.button("Seleccionar formato de máquina...").clicked() {
+    if ui.button( t("Seleccionar formato de máquina...") ).clicked() {
         app.show_format = true;
         ui.close_menu();
     }
-    if ui.button("Configuración de formato de máquina...").clicked() {
+    if ui.button( t("Configuración de formato de máquina...") ).clicked() {
         app.show_format = true;
         ui.close_menu();
     }
-    if ui.button("Auto tela...").clicked() {
+    if ui.button( t("Auto tela...") ).clicked() {
         app.show_options = true;
-        app.message = "Fondo y visualización del lienzo".into();
+        app.message = t("Fondo y visualización del lienzo").into();
         ui.close_menu();
     }
-    if ui.button("Auto bastidor...").clicked() {
+    if ui.button( t("Auto bastidor...") ).clicked() {
         app.auto_hoop();
         ui.close_menu();
     }
-    if ui.button("Colores de fondo y visualización...").clicked() {
+    if ui.button( t("Colores de fondo y visualización...") ).clicked() {
         app.show_options = true;
         ui.close_menu();
     }
-    if ui.button("Inicio y fin automáticos...").clicked() {
+    if ui.button( t("Inicio y fin automáticos...") ).clicked() {
         app.show_lock = true;
         ui.close_menu();
     }
-    if ui.button("Eliminar puntadas pequeñas...").clicked() {
+    if ui.button( t("Eliminar puntadas pequeñas...") ).clicked() {
         let n = app.remove_short_stitches(0.4);
-        app.message = format!("Eliminadas {n} puntadas menores de 0,4 mm");
+        app.message = tf("Eliminadas {} puntadas menores de 0,4 mm", &[&format!("{n:}")]);
         ui.close_menu();
     }
-    if ui.button("Repeticiones...").clicked() {
+    if ui.button( t("Repeticiones...") ).clicked() {
         app.show_repeat = true;
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Hacer propiedades actuales").clicked() {
+    if ui.button( t("Hacer propiedades actuales") ).clicked() {
         make_current_props(app);
         ui.close_menu();
     }
     if ui
         .add_enabled(
             app.current_style.is_some(),
-            egui::Button::new("Aplicar propiedades actuales"),
+            egui::Button::new( t("Aplicar propiedades actuales") ),
         )
         .clicked()
     {
         apply_current_props(app);
         ui.close_menu();
     }
-    ui.menu_button("Aplicar estilo", |ui| {
-        if ui.button("Estilo 1 — contorno corrido").clicked() {
+    ui.menu_button( t("Aplicar estilo") , |ui| {
+        if ui.button(t("Estilo 1 — contorno corrido")).clicked() {
             app.apply_style(crate::ObjStyle {
                 kind: design::ObjKind::Run,
                 color: app.edit.color,
@@ -2076,7 +2047,7 @@ fn diseno(ui: &mut Ui, app: &mut App) {
             });
             ui.close_menu();
         }
-        if ui.button("Estilo 2 — satén 45°").clicked() {
+        if ui.button(t("Estilo 2 — satén 45°")).clicked() {
             app.apply_style(crate::ObjStyle {
                 kind: design::ObjKind::Satin,
                 color: app.edit.color,
@@ -2092,34 +2063,34 @@ fn diseno(ui: &mut Ui, app: &mut App) {
             });
             ui.close_menu();
         }
-        if ui.button("Administrar estilos...").clicked() {
+        if ui.button(t("Administrar estilos...")).clicked() {
         app.show_styles = true;
         ui.close_menu();
     }
     });
     ui.separator();
-    if ui.button("Crear motivo...").clicked() {
+    if ui.button( t("Crear motivo...") ).clicked() {
         app.show_motifs = true;
         ui.close_menu();
     }
-    if ui.button("Crear división de programa...").clicked() {
+    if ui.button( t("Crear división de programa...") ).clicked() {
         app.show_split = true;
-        app.message = "División de programa: elige bastidor y patrón de piezas".into();
+        app.message = t("División de programa: elige bastidor y patrón de piezas").into();
         ui.close_menu();
     }
-    if ui.button("Crear letra...").clicked() {
+    if ui.button( t("Crear letra...") ).clicked() {
         set_tool(app, Tool::Lettering);
-        app.message = "Lettering: haz clic en el lienzo para colocar el texto".into();
+        app.message = t("Lettering: haz clic en el lienzo para colocar el texto").into();
         ui.close_menu();
     }
-    if ui.button("Envolvente para lettering...").clicked() {
+    if ui.button( t("Envolvente para lettering...") ).clicked() {
         set_tool(app, Tool::Stub(StubTool::Envelope));
         app.message = StubTool::Envelope.hint().into();
         ui.close_menu();
     }
     let text_sel = crate::lettering_selection(app);
     if ui
-        .add_enabled(text_sel.is_some(), egui::Button::new("Editar curva de texto..."))
+        .add_enabled(text_sel.is_some(), egui::Button::new( t("Editar curva de texto...") ))
         .clicked()
     {
         if let Some(i) = text_sel {
@@ -2130,18 +2101,18 @@ fn diseno(ui: &mut Ui, app: &mut App) {
         ui.close_menu();
     }
     if ui
-        .add_enabled(text_sel.is_some(), egui::Button::new("Enderezar texto"))
+        .add_enabled(text_sel.is_some(), egui::Button::new( t("Enderezar texto") ))
         .clicked()
     {
         if let Some(i) = text_sel {
             app.edit.snapshot();
             app.edit.objects[i].straighten_text();
             recompile(app);
-            app.message = "Texto enderezado".into();
+            app.message = t("Texto enderezado").into();
         }
         ui.close_menu();
     }
-    if ui.button("Rellenar con texto (imagen)...").clicked() {
+    if ui.button( t("Rellenar con texto (imagen)...") ).clicked() {
         if let Some(i) = text_sel {
             if let Some(o) = app.edit.objects.get(i) {
                 if !o.text.trim().is_empty() {
@@ -2153,43 +2124,43 @@ fn diseno(ui: &mut Ui, app: &mut App) {
         app.show_text_fill = true;
         ui.close_menu();
     }
-    if ui.button("Conformado por pincel...").clicked() {
+    if ui.button( t("Conformado por pincel...") ).clicked() {
         set_tool(app, Tool::Stub(StubTool::Shaping));
         app.message = StubTool::Shaping.hint().into();
         ui.close_menu();
     }
-    if ui.button("Actualizar kerning...").clicked() {
+    if ui.button( t("Actualizar kerning...") ).clicked() {
         recompile(app);
-        app.message = "Kerning recalculado para los textos".into();
+        app.message = t("Kerning recalculado para los textos").into();
         ui.close_menu();
     }
-    if ui.button("Crear forma de lentejuela...").clicked() {
+    if ui.button( t("Crear forma de lentejuela...") ).clicked() {
         app.show_sequins = true;
         app.edit.new_sequin = true;
         set_tool(app, Tool::Circle);
-        app.message = "Lentejuelas: arrastra en el lienzo para crear el área".into();
+        app.message = t("Lentejuelas: arrastra en el lienzo para crear el área").into();
         ui.close_menu();
     }
-    if ui.button("Crear fijación de lentejuela...").clicked() {
+    if ui.button( t("Crear fijación de lentejuela...") ).clicked() {
         app.show_sequins = true;
         app.edit.new_sequin_tack = true;
-        app.message = "Fijación central activada para lentejuelas".into();
+        app.message = t("Fijación central activada para lentejuelas").into();
         ui.close_menu();
     }
     ui.separator();
-    ui.menu_button("Colorway", |ui| {
-        if ui.button("Nuevo colorway").clicked() {
+    ui.menu_button( t("Colorway") , |ui| {
+        if ui.button(t("Nuevo colorway")).clicked() {
             new_colorway(app);
             ui.close_menu();
         }
-        if ui.button("Duplicar colorway").clicked() {
+        if ui.button(t("Duplicar colorway")).clicked() {
             duplicate_colorway(app);
             ui.close_menu();
         }
         if ui
             .add_enabled(
                 app.edit.colorways.len() > 1,
-                egui::Button::new("Eliminar colorway"),
+                egui::Button::new(t("Eliminar colorway")),
             )
             .clicked()
         {
@@ -2197,13 +2168,13 @@ fn diseno(ui: &mut Ui, app: &mut App) {
             ui.close_menu();
         }
     });
-    if ui.button("Hilos...").clicked() {
+    if ui.button( t("Hilos...") ).clicked() {
         app.show_props = true;
         app.right_open = true;
         app.right_tab = 2;
         ui.close_menu();
     }
-    if ui.button("Fondo...").clicked() {
+    if ui.button( t("Fondo...") ).clicked() {
         app.show_options = true;
         ui.close_menu();
     }
@@ -2211,188 +2182,188 @@ fn diseno(ui: &mut Ui, app: &mut App) {
 
 fn objeto(ui: &mut Ui, app: &mut App) {
     let sel = !app.edit.selected.is_empty();
-    if ui.button("Propiedades...").clicked() {
+    if ui.button( t("Propiedades...") ).clicked() {
         app.show_props = true;
         app.right_open = true;
         app.right_tab = 0;
         ui.close_menu();
     }
-    ui.menu_button("Color", |ui| palette_menu(ui, app));
+    ui.menu_button( t("Color") , |ui| palette_menu(ui, app));
     ui.separator();
-    if ui.add_enabled(sel, egui::Button::new("Traer al frente")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Traer al frente") )).clicked() {
         crate::reorder_objects(&mut app.edit, true);
         recompile(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Enviar al fondo")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Enviar al fondo") )).clicked() {
         crate::reorder_objects(&mut app.edit, false);
         recompile(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Traer adelante")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Traer adelante") )).clicked() {
         reorder_step(app, true);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Enviar atrás")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Enviar atrás") )).clicked() {
         reorder_step(app, false);
         ui.close_menu();
     }
     ui.separator();
-    if ui.add_enabled(sel, egui::Button::new("Grupo")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Grupo") )).clicked() {
         group_selected(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Desagrupar")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Desagrupar") )).clicked() {
         ungroup_selected(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Bloquear")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Bloquear") )).clicked() {
         lock_selected(app);
         recompile(app);
         ui.close_menu();
     }
-    if ui.button("Desbloquear todo").clicked() {
+    if ui.button( t("Desbloquear todo") ).clicked() {
         unlock_all(app);
         ui.close_menu();
     }
     if ui
-        .add_enabled(!app.edit.objects.is_empty(), egui::Button::new("Ramificación"))
-        .on_hover_text("Inserta una parada antes de la rama seleccionada")
+        .add_enabled(!app.edit.objects.is_empty(), egui::Button::new( t("Ramificación") ))
+        .on_hover_text( t("Inserta una parada antes de la rama seleccionada") )
         .clicked()
     {
         ramificacion(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Redwork")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Redwork") )).clicked() {
         redwork_selected(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Aplicar unión más cercana")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Aplicar unión más cercana") )).clicked() {
         sequence_nearest(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Descomponer")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Descomponer") )).clicked() {
         split_selected(app);
-        app.message = "Objeto descompuesto".into();
+        app.message = t("Objeto descompuesto").into();
         ui.close_menu();
     }
-    ui.menu_button("Secuenciar", |ui| {
-        if ui.button("Orden de puntada…").clicked() {
+    ui.menu_button( t("Secuenciar") , |ui| {
+        if ui.button(t("Orden de puntada…")).clicked() {
             app.show_sequence = true;
             app.edit.view_stitch_order = true;
             ui.close_menu();
         }
-        if ui.button("Por orden de selección").clicked() {
+        if ui.button(t("Por orden de selección")).clicked() {
             sequence_by_selection(app);
             ui.close_menu();
         }
-        if ui.button("Por color").clicked() {
+        if ui.button(t("Por color")).clicked() {
             sequence_by_color(app);
             ui.close_menu();
         }
     });
-    ui.menu_button("Alinear", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Izquierda")).clicked() {
+    ui.menu_button( t("Alinear") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Izquierda"))).clicked() {
             align_selected(app, 0);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Centro horizontal")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Centro horizontal"))).clicked() {
             align_selected(app, 1);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Derecha")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Derecha"))).clicked() {
             align_selected(app, 2);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Arriba")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Arriba"))).clicked() {
             align_selected(app, 3);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Centro vertical")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Centro vertical"))).clicked() {
             align_selected(app, 4);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Abajo")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Abajo"))).clicked() {
             align_selected(app, 5);
             ui.close_menu();
         }
     });
-    ui.menu_button("Espaciar uniformemente", |ui| {
-        if ui.button("Horizontal").clicked() {
+    ui.menu_button( t("Espaciar uniformemente") , |ui| {
+        if ui.button(t("Horizontal")).clicked() {
             distribute_selected(app, true);
             ui.close_menu();
         }
     });
-    ui.menu_button("Mismo tamaño", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Ancho")).clicked() {
+    ui.menu_button( t("Mismo tamaño") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Ancho"))).clicked() {
             same_size(app, 0);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Alto")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Alto"))).clicked() {
             same_size(app, 1);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Ambos")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Ambos"))).clicked() {
             same_size(app, 2);
             ui.close_menu();
         }
     });
-    ui.menu_button("Dar forma", |ui| {
-        if ui.button("Aplicar conformado").clicked() {
+    ui.menu_button( t("Dar forma") , |ui| {
+        if ui.button(t("Aplicar conformado")).clicked() {
             set_tool(app, Tool::Stub(StubTool::Shaping));
             app.message = StubTool::Shaping.hint().into();
             ui.close_menu();
         }
     });
     if ui
-        .add_enabled(sel, egui::Button::new("Eliminar solapamientos"))
-        .on_hover_text("Encoge el relleno 0,4 mm por dentro")
+        .add_enabled(sel, egui::Button::new( t("Eliminar solapamientos") ))
+        .on_hover_text( t("Encoge el relleno 0,4 mm por dentro") )
         .clicked()
     {
         eliminar_solapamientos(app);
         ui.close_menu();
     }
-    if ui.button("Penetraciones").clicked() {
+    if ui.button( t("Penetraciones") ).clicked() {
         abrir_compensacion(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Taladros")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Taladros") )).clicked() {
         add_round_holes(app);
         ui.close_menu();
     }
     ui.separator();
-    ui.menu_button("Convertir a", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Puntada corrida")).clicked() {
+    ui.menu_button( t("Convertir a") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Puntada corrida"))).clicked() {
             convert_selected(app, design::ObjKind::Run);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Puntada satén")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Puntada satén"))).clicked() {
             convert_selected(app, design::ObjKind::Satin);
             ui.close_menu();
         }
-        ui.menu_button("Flecos (fringe)", |ui| {
+        ui.menu_button(t("Flecos (fringe)"), |ui| {
             if ui
-                .add_enabled(sel, egui::Button::new("Anclar borde A / izquierdo"))
-                .on_hover_text("El borde elegido queda fijo; el satén sale hacia el otro lado")
+                .add_enabled(sel, egui::Button::new(t("Anclar borde A / izquierdo")))
+                .on_hover_text(t("El borde elegido queda fijo; el satén sale hacia el otro lado"))
                 .clicked()
             {
                 convert_to_fringe(app, false);
                 ui.close_menu();
             }
             if ui
-                .add_enabled(sel, egui::Button::new("Anclar borde B / derecho"))
+                .add_enabled(sel, egui::Button::new(t("Anclar borde B / derecho")))
                 .clicked()
             {
                 convert_to_fringe(app, true);
                 ui.close_menu();
             }
         });
-        if ui.add_enabled(sel, egui::Button::new("Relleno")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Relleno"))).clicked() {
             convert_selected(app, design::ObjKind::Fill);
             ui.close_menu();
         }
     });
-    if ui.add_enabled(sel, egui::Button::new("Invertir dirección")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Invertir dirección") )).clicked() {
         reverse_selected(app);
         ui.close_menu();
     }
@@ -2400,144 +2371,144 @@ fn objeto(ui: &mut Ui, app: &mut App) {
 
 fn organizar(ui: &mut Ui, app: &mut App) {
     let sel = !app.edit.selected.is_empty();
-    ui.menu_button("Alinear", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Izquierda")).clicked() {
+    ui.menu_button( t("Alinear") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Izquierda"))).clicked() {
             align_selected(app, 0);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Centro horizontal")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Centro horizontal"))).clicked() {
             align_selected(app, 1);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Derecha")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Derecha"))).clicked() {
             align_selected(app, 2);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Arriba")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Arriba"))).clicked() {
             align_selected(app, 3);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Centro vertical")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Centro vertical"))).clicked() {
             align_selected(app, 4);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Abajo")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Abajo"))).clicked() {
             align_selected(app, 5);
             ui.close_menu();
         }
     });
-    ui.menu_button("Distribuir", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Horizontal")).clicked() {
+    ui.menu_button( t("Distribuir") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Horizontal"))).clicked() {
             distribute_selected(app, true);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Vertical")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Vertical"))).clicked() {
             distribute_selected(app, false);
             ui.close_menu();
         }
     });
-    if ui.add_enabled(sel, egui::Button::new("Espaciar uniformemente")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Espaciar uniformemente") )).clicked() {
         distribute_selected(app, true);
         ui.close_menu();
     }
-    ui.menu_button("Mismo tamaño", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Ancho")).clicked() {
+    ui.menu_button( t("Mismo tamaño") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Ancho"))).clicked() {
             same_size(app, 0);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Alto")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Alto"))).clicked() {
             same_size(app, 1);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Ambos")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Ambos"))).clicked() {
             same_size(app, 2);
             ui.close_menu();
         }
     });
     ui.separator();
-    if ui.add_enabled(sel, egui::Button::new("Traer al frente")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Traer al frente") )).clicked() {
         crate::reorder_objects(&mut app.edit, true);
         recompile(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Enviar al fondo")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Enviar al fondo") )).clicked() {
         crate::reorder_objects(&mut app.edit, false);
         recompile(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Traer adelante")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Traer adelante") )).clicked() {
         reorder_step(app, true);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Enviar atrás")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Enviar atrás") )).clicked() {
         reorder_step(app, false);
         ui.close_menu();
     }
     ui.separator();
-    if ui.add_enabled(sel, egui::Button::new("Agrupar")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Agrupar") )).clicked() {
         group_selected(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Desagrupar")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Desagrupar") )).clicked() {
         ungroup_selected(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Bloquear")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Bloquear") )).clicked() {
         lock_selected(app);
         recompile(app);
         ui.close_menu();
     }
-    if ui.button("Desbloquear todo").clicked() {
+    if ui.button( t("Desbloquear todo") ).clicked() {
         unlock_all(app);
         ui.close_menu();
     }
     ui.separator();
-    if ui.add_enabled(sel, egui::Button::new("Espejo horizontal")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Espejo horizontal") )).clicked() {
         transform_selected(&mut app.edit, Xf::MirrorH);
         recompile(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Espejo vertical")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Espejo vertical") )).clicked() {
         transform_selected(&mut app.edit, Xf::MirrorV);
         recompile(app);
         ui.close_menu();
     }
-    ui.menu_button("Fusión por espejo", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Eje vertical (centro de la selección)")).clicked() {
+    ui.menu_button( t("Fusión por espejo") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Eje vertical (centro de la selección)"))).clicked() {
             mirror_selected(app, design::MirrorAxis::Vertical);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Eje horizontal (centro de la selección)")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Eje horizontal (centro de la selección)"))).clicked() {
             mirror_selected(app, design::MirrorAxis::Horizontal);
             ui.close_menu();
         }
         ui.separator();
-        if ui.button("Elegir eje en el lienzo...").clicked() {
+        if ui.button(t("Elegir eje en el lienzo...")).clicked() {
             set_tool(app, Tool::Stub(StubTool::MirrorMerge));
             ui.close_menu();
         }
     });
-    if ui.add_enabled(sel, egui::Button::new("Girar 90° ⟲")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Girar 90° ⟲") )).clicked() {
         transform_selected(&mut app.edit, Xf::RotNeg90);
         recompile(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Girar 90° ⟳")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Girar 90° ⟳") )).clicked() {
         transform_selected(&mut app.edit, Xf::Rot90);
         recompile(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Inclinar +15°")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Inclinar +15°") )).clicked() {
         transform_selected(&mut app.edit, Xf::Skew(15.0));
         recompile(app);
         ui.close_menu();
     }
-    if ui.add_enabled(sel, egui::Button::new("Inclinar −15°")).clicked() {
+    if ui.add_enabled(sel, egui::Button::new( t("Inclinar −15°") )).clicked() {
         transform_selected(&mut app.edit, Xf::Skew(-15.0));
         recompile(app);
         ui.close_menu();
     }
-    if ui.button("Transformar con valores...").clicked() {
+    if ui.button( t("Transformar con valores...") ).clicked() {
         app.show_transform = true;
         ui.close_menu();
     }
@@ -2555,14 +2526,14 @@ fn funcion(ui: &mut Ui, app: &mut App) {
         .map(|d| !d.functions.is_empty())
         .unwrap_or(false);
     if ui
-        .add_enabled(con_puntadas, egui::Button::new("Insertar parada"))
+        .add_enabled(con_puntadas, egui::Button::new( t("Insertar parada") ))
         .clicked()
     {
         insertar_funcion(app, design::StitchFunction::Stop);
         ui.close_menu();
     }
     if ui
-        .add_enabled(con_puntadas, egui::Button::new("Insertar remate"))
+        .add_enabled(con_puntadas, egui::Button::new( t("Insertar remate") ))
         .clicked()
     {
         if app.push_end_stitches(&[
@@ -2572,110 +2543,110 @@ fn funcion(ui: &mut Ui, app: &mut App) {
             (0.0, 0.6, false),
             (0.0, 0.0, false),
         ]) {
-            app.message = "Remate añadido al final del diseño".into();
+            app.message = t("Remate añadido al final del diseño").into();
         }
         ui.close_menu();
     }
     if ui
-        .add_enabled(con_puntadas, egui::Button::new("Insertar recorte"))
+        .add_enabled(con_puntadas, egui::Button::new( t("Insertar recorte") ))
         .clicked()
     {
         insertar_funcion(app, design::StitchFunction::Trim);
         ui.close_menu();
     }
     if ui
-        .add_enabled(con_puntadas, egui::Button::new("Insertar puntada vacía"))
+        .add_enabled(con_puntadas, egui::Button::new( t("Insertar puntada vacía") ))
         .clicked()
     {
         if app.push_end_stitches(&[(0.0, 0.0, false)]) {
-            app.message = "Puntada vacía añadida al final".into();
+            app.message = t("Puntada vacía añadida al final").into();
         }
         ui.close_menu();
     }
     if ui
-        .add_enabled(con_puntadas, egui::Button::new("Insertar salto vacío"))
+        .add_enabled(con_puntadas, egui::Button::new( t("Insertar salto vacío") ))
         .clicked()
     {
         if app.push_end_stitches(&[(0.0, 0.0, true)]) {
-            app.message = "Salto vacío añadido al final".into();
+            app.message = t("Salto vacío añadido al final").into();
         }
         ui.close_menu();
     }
-    if ui.button("Insertar función...").clicked() {
+    if ui.button( t("Insertar función...") ).clicked() {
         abrir_dialogo_funcion(app, false);
         ui.close_menu();
     }
     if ui
-        .add_enabled(hay_funciones, egui::Button::new("Borrar función"))
+        .add_enabled(hay_funciones, egui::Button::new( t("Borrar función") ))
         .clicked()
     {
         if let Some(d) = app.design.as_mut() {
             match d.pop_function() {
-                Some(f) => app.message = format!("Función borrada: {}", f.kind.label()),
-                None => app.message = "No hay funciones que borrar".into(),
+                Some(f) => app.message = tf("Función borrada: {}", &[&format!("{:}", f.kind.label())]),
+                None => app.message = t("No hay funciones que borrar").into(),
             }
         }
         ui.close_menu();
     }
     if ui
-        .add_enabled(hay_funciones, egui::Button::new("Editar función"))
+        .add_enabled(hay_funciones, egui::Button::new( t("Editar función") ))
         .clicked()
     {
         abrir_dialogo_funcion(app, true);
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Generar puntadas").clicked() {
+    if ui.button( t("Generar puntadas") ).clicked() {
         recompile(app);
-        app.message = "Puntadas generadas.".into();
+        app.message = t("Puntadas generadas.").into();
         ui.close_menu();
     }
-    if ui.button("Selección de edición de puntadas").clicked() {
+    if ui.button( t("Selección de edición de puntadas") ).clicked() {
         set_tool(app, Tool::Stub(StubTool::StitchEdit));
-        app.message = "Editar puntadas: clic = elegir · arrastra = mover · Supr = borrar · Ctrl+Z/Y = deshacer/rehacer".into();
+        app.message = t("Editar puntadas: clic = elegir · arrastra = mover · Supr = borrar · Ctrl+Z/Y = deshacer/rehacer").into();
         ui.close_menu();
     }
     if ui
         .add_enabled(
             !app.edit.objects.is_empty()
                 && (app.edit.stitch_rev != 0 || !app.edit.stitch_undo.is_empty()),
-            egui::Button::new("Restaurar puntadas generadas"),
+            egui::Button::new( t("Restaurar puntadas generadas") ),
         )
         .clicked()
     {
         recompile(app);
-        app.message = "Puntadas regeneradas desde los objetos".into();
+        app.message = t("Puntadas regeneradas desde los objetos").into();
         ui.close_menu();
     }
-    if ui.button("Procesar puntadas...").clicked() {
+    if ui.button( t("Procesar puntadas...") ).clicked() {
         recompile(app);
-        app.message = "Puntadas procesadas y regeneradas".into();
+        app.message = t("Puntadas procesadas y regeneradas").into();
         ui.close_menu();
     }
-    if ui.button("Reconocer objetos/contornos").clicked() {
+    if ui.button( t("Reconocer objetos/contornos") ).clicked() {
         app.trace_reference();
         ui.close_menu();
     }
     if ui
         .add_enabled(
             !app.edit.selected.is_empty(),
-            egui::Button::new("Dividir objeto"),
+            egui::Button::new( t("Dividir objeto") ),
         )
         .clicked()
     {
         split_selected(app);
-        app.message = "Objeto dividido en dos".into();
+        app.message = t("Objeto dividido en dos").into();
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Penetraciones").clicked() {
+    if ui.button( t("Penetraciones") ).clicked() {
         abrir_compensacion(app);
         ui.close_menu();
     }
     if ui
         .add_enabled(
             !app.edit.selected.is_empty(),
-            egui::Button::new("Taladros"),
+            egui::Button::new( t("Taladros") ),
         )
         .clicked()
     {
@@ -2686,184 +2657,181 @@ fn funcion(ui: &mut Ui, app: &mut App) {
 
 fn puntada(ui: &mut Ui, app: &mut App) {
     let sel = !app.edit.selected.is_empty();
-    ui.menu_button("Tipo de puntada", |ui| {
-        if ui.add_enabled(sel, egui::Button::new("Corrida")).clicked() {
+    ui.menu_button( t("Tipo de puntada") , |ui| {
+        if ui.add_enabled(sel, egui::Button::new(t("Corrida"))).clicked() {
             convert_selected(app, design::ObjKind::Run);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Triple")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Triple"))).clicked() {
             convert_selected(app, design::ObjKind::TripleRun);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Bean")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Bean"))).clicked() {
             convert_selected(app, design::ObjKind::Bean);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Satén")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Satén"))).clicked() {
             convert_selected(app, design::ObjKind::Satin);
             ui.close_menu();
         }
-        ui.menu_button("Flecos", |ui| {
+        ui.menu_button(t("Flecos"), |ui| {
             if ui
-                .add_enabled(sel, egui::Button::new("Anclar borde A / izquierdo"))
+                .add_enabled(sel, egui::Button::new(t("Anclar borde A / izquierdo")))
                 .clicked()
             {
                 convert_to_fringe(app, false);
                 ui.close_menu();
             }
             if ui
-                .add_enabled(sel, egui::Button::new("Anclar borde B / derecho"))
+                .add_enabled(sel, egui::Button::new(t("Anclar borde B / derecho")))
                 .clicked()
             {
                 convert_to_fringe(app, true);
                 ui.close_menu();
             }
         });
-        if ui.add_enabled(sel, egui::Button::new("Entrada A")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Entrada A"))).clicked() {
             convert_selected(app, design::ObjKind::InputA);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Entrada B")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Entrada B"))).clicked() {
             convert_selected(app, design::ObjKind::InputB);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Entrada C")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Entrada C"))).clicked() {
             convert_selected(app, design::ObjKind::InputC);
             ui.close_menu();
         }
-        if ui.add_enabled(sel, egui::Button::new("Relleno")).clicked() {
+        if ui.add_enabled(sel, egui::Button::new(t("Relleno"))).clicked() {
             convert_selected(app, design::ObjKind::Fill);
             ui.close_menu();
         }
     });
-    ui.menu_button("Ángulo de puntada", |ui| {
+    ui.menu_button( t("Ángulo de puntada") , |ui| {
         for a in [0.0, 15.0, 30.0, 45.0, 60.0, 90.0] {
-            if ui.button(format!("{a:.0}°")).clicked() {
+            if ui.button(tf("{}°", &[&format!("{a:.0}")])).clicked() {
                 set_angle_selected(app, a);
                 ui.close_menu();
             }
         }
-        if ui.button("Personalizado...").clicked() {
+        if ui.button(t("Personalizado...")).clicked() {
             app.show_angle = true;
             ui.close_menu();
         }
     });
-    if ui.button("Densidad...").clicked() {
+    if ui.button( t("Densidad...") ).clicked() {
         app.show_density = true;
         ui.close_menu();
     }
-    if ui.button("Underlay automático").clicked() {
+    if ui.button( t("Underlay automático") ).clicked() {
         set_underlay(app, true);
         ui.close_menu();
     }
-    if ui.button("Compensación...").clicked() {
+    if ui.button( t("Compensación...") ).clicked() {
         app.show_compensation = true;
         ui.close_menu();
     }
-    ui.menu_button("Agujeros", |ui| {
-        if ui.button("Añadir agujero (dibujar)").clicked() {
+    ui.menu_button( t("Agujeros") , |ui| {
+        if ui.button(t("Añadir agujero (dibujar)")).clicked() {
             app.edit.tool = Tool::Stub(StubTool::AddHole);
             app.edit.pending.clear();
             app.message =
-                "Agujero: dibuja el contorno dentro del relleno y pulsa Enter o doble clic".into();
+                t("Agujero: dibuja el contorno dentro del relleno y pulsa Enter o doble clic").into();
             ui.close_menu();
         }
-        if ui.button("Quitar agujero (clic)").clicked() {
+        if ui.button(t("Quitar agujero (clic)")).clicked() {
             app.edit.tool = Tool::Stub(StubTool::RemoveHoles);
             app.edit.pending.clear();
-            app.message = "Quitar agujero: haz clic dentro del hueco que quieras recuperar".into();
+            app.message = t("Quitar agujero: haz clic dentro del hueco que quieras recuperar").into();
             ui.close_menu();
         }
-        if ui.button("Rellenar todos los agujeros").clicked() {
+        if ui.button(t("Rellenar todos los agujeros")).clicked() {
             fill_holes_selected(app);
             ui.close_menu();
         }
     });
-    ui.menu_button("Desfases", |ui| {
+    ui.menu_button( t("Desfases") , |ui| {
         let mut tip = |ui: &mut egui::Ui, tool: StubTool, msg: &str| {
             if ui.button(msg).clicked() {
                 app.edit.tool = Tool::Stub(tool);
                 app.edit.pending.clear();
-                app.message = format!(
-                    "{} · distancia {:.1} mm (ajústala en Ajustes de desfase)",
-                    msg, app.edit.offset_dist
-                );
+                app.message = tf("{} · distancia {} mm (ajústala en Ajustes de desfase)", &[&format!("{:}", msg), &format!("{:.1}", app.edit.offset_dist)]);
                 ui.close_menu();
             }
         };
-        tip(ui, StubTool::SimpleOffsets, "Desfase simple (clic en el lienzo)");
-        tip(ui, StubTool::OutlinesOffsets, "Contornos múltiples (clic)");
-        tip(ui, StubTool::OpenOffsets, "Desfases abiertos (clic)");
-        tip(ui, StubTool::AddBorder, "Borde satén (clic)");
+        tip(ui, StubTool::SimpleOffsets, t("Desfase simple (clic en el lienzo)"));
+        tip(ui, StubTool::OutlinesOffsets, t("Contornos múltiples (clic)"));
+        tip(ui, StubTool::OpenOffsets, t("Desfases abiertos (clic)"));
+        tip(ui, StubTool::AddBorder, t("Borde satén (clic)"));
         ui.separator();
-        if ui.button("Mezcla entre dos contornos").clicked() {
+        if ui.button(t("Mezcla entre dos contornos")).clicked() {
             blend_selected(app);
             ui.close_menu();
         }
-        if ui.button("Ajustes de desfase...").clicked() {
+        if ui.button(t("Ajustes de desfase...")).clicked() {
             app.show_offsets = true;
             ui.close_menu();
         }
     });
-    ui.menu_button("Monograma y equipos", |ui| {
-        if ui.button("Monograma (clic en el lienzo)").clicked() {
+    ui.menu_button( t("Monograma y equipos") , |ui| {
+        if ui.button(t("Monograma (clic en el lienzo)")).clicked() {
             app.edit.tool = Tool::Stub(StubTool::Monogram);
             app.edit.pending.clear();
-            app.message = "Monograma: clic en el lienzo y elige iniciales y marco".into();
+            app.message = t("Monograma: clic en el lienzo y elige iniciales y marco").into();
             ui.close_menu();
         }
-        if ui.button("Nombres de equipo (clic en el lienzo)").clicked() {
+        if ui.button(t("Nombres de equipo (clic en el lienzo)")).clicked() {
             app.edit.tool = Tool::Stub(StubTool::TeamNames);
             app.edit.pending.clear();
-            app.message = "Equipos: clic en el lienzo y escribe los nombres (uno por línea)".into();
+            app.message = t("Equipos: clic en el lienzo y escribe los nombres (uno por línea)").into();
             ui.close_menu();
         }
-        if ui.button("Ojal (clic en el lienzo)").clicked() {
+        if ui.button(t("Ojal (clic en el lienzo)")).clicked() {
             app.edit.tool = Tool::Stub(StubTool::Buttonhole);
             app.edit.pending.clear();
-            app.message = "Ojal: clic en el lienzo (largo, ancho y ribete en la cinta)".into();
+            app.message = t("Ojal: clic en el lienzo (largo, ancho y ribete en la cinta)").into();
             ui.close_menu();
         }
         ui.separator();
-        if ui.button("Puntada de base en la selección").clicked() {
+        if ui.button(t("Puntada de base en la selección")).clicked() {
             toggle_laydown_selected(app);
             ui.close_menu();
         }
-        if ui.button("Puntada de base (clic en un relleno)").clicked() {
+        if ui.button(t("Puntada de base (clic en un relleno)")).clicked() {
             app.edit.tool = Tool::Stub(StubTool::Laydown);
             app.edit.pending.clear();
-            app.message = "Puntada de base: clic en un relleno para activarla o quitarla".into();
+            app.message = t("Puntada de base: clic en un relleno para activarla o quitarla").into();
             ui.close_menu();
         }
         ui.separator();
-        if ui.button("Conservar la última puntada").clicked() {
+        if ui.button(t("Conservar la última puntada")).clicked() {
             set_omit_last_selected(app, false);
             ui.close_menu();
         }
-        if ui.button("Omitir la última puntada").clicked() {
+        if ui.button(t("Omitir la última puntada")).clicked() {
             set_omit_last_selected(app, true);
             ui.close_menu();
         }
-        ui.menu_button("Última puntada (clic en un objeto)", |ui| {
-            if ui.button("Conservarla").clicked() {
+        ui.menu_button(t("Última puntada (clic en un objeto)"), |ui| {
+            if ui.button(t("Conservarla")).clicked() {
                 set_tool(app, Tool::Stub(StubTool::KeepLastStitch));
-                app.message = "Conservar la última puntada: clic sobre un objeto".into();
+                app.message = t("Conservar la última puntada: clic sobre un objeto").into();
                 ui.close_menu();
             }
-            if ui.button("Omitirla").clicked() {
+            if ui.button(t("Omitirla")).clicked() {
                 set_tool(app, Tool::Stub(StubTool::OmitLastStitch));
-                app.message = "Omitir la última puntada: clic sobre un objeto".into();
+                app.message = t("Omitir la última puntada: clic sobre un objeto").into();
                 ui.close_menu();
             }
         });
     });
     ui.separator();
-    ui.menu_button("Efectos", |ui| {
-        if ui.button("Multi blend (mezcla entre dos contornos)").clicked() {
+    ui.menu_button( t("Efectos") , |ui| {
+        if ui.button(t("Multi blend (mezcla entre dos contornos)")).clicked() {
             blend_selected(app);
             ui.close_menu();
         }
-        if ui.button("Contorno").clicked() {
+        if ui.button(t("Contorno")).clicked() {
             set_outline(app, true);
             ui.close_menu();
         }
@@ -2893,88 +2861,88 @@ fn puntada(ui: &mut Ui, app: &mut App) {
             }
         }
         if ui
-            .button("Quitar efecto")
-            .on_hover_text("Deja la puntada normal en la selección")
+            .button(t("Quitar efecto"))
+            .on_hover_text(t("Deja la puntada normal en la selección"))
             .clicked()
         {
             apply_effect(app, design::Effect::None);
             ui.close_menu();
         }
     });
-    ui.menu_button("Motivos", |ui| {
-        ui.menu_button("Puntada de motivos", |ui| {
+    ui.menu_button( t("Motivos") , |ui| {
+        ui.menu_button(t("Puntada de motivos"), |ui| {
             for (i, name) in design::FILL_PATTERN_NAMES.iter().enumerate() {
-                if ui.button(*name).clicked() {
+                if ui.button(t(*name)).clicked() {
                     apply_fill_pattern(app, i);
                     ui.close_menu();
                 }
             }
         });
-        if ui.button("Tatami").clicked() {
+        if ui.button(t("Tatami")).clicked() {
             apply_fill_pattern(app, 0);
-            app.message = "Tatami (pasadas paralelas) aplicado".into();
+            app.message = t("Tatami (pasadas paralelas) aplicado").into();
             ui.close_menu();
         }
     });
     ui.separator();
-    if ui.button("Eliminar puntadas pequeñas").clicked() {
+    if ui.button( t("Eliminar puntadas pequeñas") ).clicked() {
         let n = app.remove_short_stitches(0.4);
-        app.message = format!("Eliminadas {n} puntadas menores de 0,4 mm");
+        app.message = tf("Eliminadas {} puntadas menores de 0,4 mm", &[&format!("{n:}")]);
         ui.close_menu();
     }
-    if ui.button("Generar puntadas").clicked() {
+    if ui.button( t("Generar puntadas") ).clicked() {
         recompile(app);
         ui.close_menu();
     }
 }
 
 fn graficos(ui: &mut Ui, app: &mut App) {
-    if ui.button("Digitalización automática (PNG, JPG, WebP)...").clicked() {
+    if ui.button( t("Digitalización automática (PNG, JPG, WebP)...") ).clicked() {
         app.auto_digitize_dialog();
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Importar gráfico...").clicked() {
+    if ui.button( t("Importar gráfico...") ).clicked() {
         app.import_graphic_dialog();
         ui.close_menu();
     }
     if ui
-        .button("Importar vectorial (SVG, EPS, AI)...")
+        .button(t("Importar vectorial (SVG, EPS, AI)..."))
         .clicked()
     {
         app.import_vector_dialog();
         ui.close_menu();
     }
-    if ui.button("Escanear gráfico...").clicked() {
+    if ui.button( t("Escanear gráfico...") ).clicked() {
         app.scan_graphic_dialog();
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Diseño inteligente instantáneo").clicked() {
+    if ui.button( t("Diseño inteligente instantáneo") ).clicked() {
         app.auto_digitize_dialog();
         ui.close_menu();
     }
-    if ui.button("Diseño inteligente...").clicked() {
+    if ui.button( t("Diseño inteligente...") ).clicked() {
         app.show_autodigitize = true;
         ui.close_menu();
     }
     ui.separator();
     if ui
-        .checkbox(&mut app.edit.keep_graphic_objects, "Conservar objetos gráficos")
+        .checkbox(&mut app.edit.keep_graphic_objects, t("Conservar objetos gráficos"))
         .changed()
     {
         app.message = if app.edit.keep_graphic_objects {
-            "Al trazar se conservarán los objetos actuales".into()
+            t("Al trazar se conservarán los objetos actuales").into()
         } else {
-            "Al trazar se reemplazarán los objetos actuales".into()
+            t("Al trazar se reemplazarán los objetos actuales").into()
         };
     }
-    ui.menu_button("Método de coincidencia de color", |ui| {
+    ui.menu_button( t("Método de coincidencia de color") , |ui| {
         ui.checkbox(
             &mut app.edit.auto_color_match,
-            "Coincidencia automática",
+            t("Coincidencia automática"),
         );
-        if ui.button("Carta de hilos...").clicked() {
+        if ui.button(t("Carta de hilos...")).clicked() {
             app.show_palette = true;
             ui.close_menu();
         }
@@ -2982,56 +2950,56 @@ fn graficos(ui: &mut Ui, app: &mut App) {
     ui.separator();
     let hay_bitmap = app.viewer.bitmap.is_some();
     if ui
-        .add_enabled(hay_bitmap, egui::Button::new("Preparar colores de bitmap"))
-        .on_hover_text("Reduce la imagen a la paleta de hilo")
+        .add_enabled(hay_bitmap, egui::Button::new( t("Preparar colores de bitmap") ))
+        .on_hover_text( t("Reduce la imagen a la paleta de hilo") )
         .clicked()
     {
         preparar_colores_bitmap(app);
         ui.close_menu();
     }
     if ui
-        .add_enabled(hay_bitmap, egui::Button::new("Recortar bitmap"))
-        .on_hover_text("Recorta la imagen a los límites del diseño")
+        .add_enabled(hay_bitmap, egui::Button::new( t("Recortar bitmap") ))
+        .on_hover_text( t("Recorta la imagen a los límites del diseño") )
         .clicked()
     {
         recortar_bitmap(app);
         ui.close_menu();
     }
     if ui
-        .add_enabled(hay_bitmap, egui::Button::new("Quitar recorte"))
+        .add_enabled(hay_bitmap, egui::Button::new( t("Quitar recorte") ))
         .clicked()
     {
         quitar_recorte_bitmap(app);
         ui.close_menu();
     }
     if ui
-        .add_enabled(hay_bitmap, egui::Button::new("Finalizar recorte"))
+        .add_enabled(hay_bitmap, egui::Button::new( t("Finalizar recorte") ))
         .clicked()
     {
         finalizar_recorte(app);
         ui.close_menu();
     }
-    if ui.button("Auto trazar a vectores (PNG, JPG, WebP)...").clicked() {
+    if ui.button( t("Auto trazar a vectores (PNG, JPG, WebP)...") ).clicked() {
         app.show_autodigitize = true;
         ui.close_menu();
     }
     if let Some(bm) = app.viewer.bitmap.as_mut() {
         ui.separator();
-        ui.label(format!("Gráfico: {}", bm.name));
-        ui.checkbox(&mut bm.visible, "Mostrar bitmap");
+        ui.label(tf("Gráfico: {}", &[&format!("{:}", bm.name)]));
+        ui.checkbox(&mut bm.visible, t("Mostrar bitmap") );
         ui.horizontal(|ui| {
-            ui.label("Opacidad:");
+            ui.label( t("Opacidad:") );
             ui.add(egui::Slider::new(&mut bm.opacity, 0.05..=1.0));
         });
         ui.horizontal(|ui| {
-            ui.label("Ancho:");
+            ui.label( t("Ancho:") );
             ui.add(
                 egui::DragValue::new(&mut bm.size_mm.0)
                     .range(5.0..=400.0)
                     .speed(0.5)
                     .suffix(" mm"),
             );
-            ui.label("Posición X:");
+            ui.label( t("Posición X:") );
             ui.add(
                 egui::DragValue::new(&mut bm.center.0)
                     .range(-400.0..=400.0)
@@ -3040,14 +3008,14 @@ fn graficos(ui: &mut Ui, app: &mut App) {
             );
         });
         ui.horizontal(|ui| {
-            ui.label("Alto:");
+            ui.label( t("Alto:") );
             ui.add(
                 egui::DragValue::new(&mut bm.size_mm.1)
                     .range(5.0..=400.0)
                     .speed(0.5)
                     .suffix(" mm"),
             );
-            ui.label("Posición Y:");
+            ui.label( t("Posición Y:") );
             ui.add(
                 egui::DragValue::new(&mut bm.center.1)
                     .range(-400.0..=400.0)
@@ -3055,33 +3023,33 @@ fn graficos(ui: &mut Ui, app: &mut App) {
                     .suffix(" mm"),
             );
         });
-        if ui.button("Quitar gráfico").clicked() {
+        if ui.button( t("Quitar gráfico") ).clicked() {
             app.viewer.clear_bitmap();
             ui.close_menu();
         }
     }
     if ui
-        .add_enabled(app.viewer.bitmap.is_some(), egui::Button::new("Ajustar bitmap"))
+        .add_enabled(app.viewer.bitmap.is_some(), egui::Button::new( t("Ajustar bitmap") ))
         .clicked()
     {
         app.fit_bitmap_to_design();
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Foto-bordado (retrato)…").clicked() {
+    if ui.button( t("Foto-bordado (retrato)…") ).clicked() {
         app.photo_dialog();
         ui.close_menu();
     }
-    if ui.button("Photo Flash").clicked() {
+    if ui.button( t("Photo Flash") ).clicked() {
         app.photo_flash();
         ui.close_menu();
     }
     if ui
         .add_enabled(
             app.viewer.bitmap.is_some(),
-            egui::Button::new("Añadir colores de bitmap"),
+            egui::Button::new( t("Añadir colores de bitmap") ),
         )
-        .on_hover_text("Traza el bitmap conservando los objetos actuales")
+        .on_hover_text( t("Traza el bitmap conservando los objetos actuales") )
         .clicked()
     {
         app.edit.keep_graphic_objects = true;
@@ -3089,25 +3057,25 @@ fn graficos(ui: &mut Ui, app: &mut App) {
         ui.close_menu();
     }
     ui.separator();
-    ui.menu_button("Lentejuelas", |ui| {
-        if ui.button("Crear forma de lentejuela...").clicked() {
+    ui.menu_button( t("Lentejuelas") , |ui| {
+        if ui.button(t("Crear forma de lentejuela...")).clicked() {
             app.show_sequins = true;
             app.edit.new_sequin = true;
             set_tool(app, Tool::Circle);
-            app.message = "Lentejuelas: arrastra en el lienzo para crear el área".into();
+            app.message = t("Lentejuelas: arrastra en el lienzo para crear el área").into();
             ui.close_menu();
         }
-        if ui.button("Crear fijación de lentejuela...").clicked() {
+        if ui.button(t("Crear fijación de lentejuela...")).clicked() {
             app.show_sequins = true;
             app.edit.new_sequin_tack = true;
-            app.message = "Fijación central activada para lentejuelas".into();
+            app.message = t("Fijación central activada para lentejuelas").into();
             ui.close_menu();
         }
-        if ui.button("Administrar formas...").clicked() {
+        if ui.button(t("Administrar formas...")).clicked() {
             app.show_sequins = true;
             ui.close_menu();
         }
-        if ui.button("Administrar fijaciones...").clicked() {
+        if ui.button(t("Administrar fijaciones...")).clicked() {
             app.show_sequins = true;
             app.edit.new_sequin_tack = true;
             ui.close_menu();
@@ -3116,110 +3084,110 @@ fn graficos(ui: &mut Ui, app: &mut App) {
 }
 
 fn configuracion(ui: &mut Ui, app: &mut App) {
-    if ui.button("Hardware Setup (conexiones de máquina)...").clicked() {
+    if ui.button( t("Hardware Setup (conexiones de máquina)...") ).clicked() {
         app.show_machines = true;
         ui.close_menu();
     }
-    if ui.button("Opciones...").clicked() {
+    if ui.button( t("Opciones...") ).clicked() {
         app.show_options = true;
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Administrar cartas de hilos...").clicked() {
+    if ui.button( t("Administrar cartas de hilos...") ).clicked() {
         app.show_palette = true;
         ui.close_menu();
     }
-    if ui.button("Administrar telas automáticas...").clicked() {
+    if ui.button( t("Administrar telas automáticas...") ).clicked() {
         app.show_fabrics = true;
         ui.close_menu();
     }
-    if ui.button("Administrar estilos...").clicked() {
+    if ui.button( t("Administrar estilos...") ).clicked() {
         app.show_styles = true;
         ui.close_menu();
     }
-    if ui.button("Mis bastidores...").clicked() {
+    if ui.button( t("Mis bastidores...") ).clicked() {
         app.show_hoops = true;
         ui.close_menu();
     }
-    if ui.button("Repeticiones...").clicked() {
+    if ui.button( t("Repeticiones...") ).clicked() {
         app.show_repeat = true;
         ui.close_menu();
     }
-    if ui.button("Formato de exportación...").clicked() {
+    if ui.button( t("Formato de exportación...") ).clicked() {
         app.show_format = true;
         ui.close_menu();
     }
-    if ui.button("Administrar motivos...").clicked() {
+    if ui.button( t("Administrar motivos...") ).clicked() {
         app.show_motifs = true;
         ui.close_menu();
     }
-    if ui.button("Administrar letras refinadas...").clicked() {
+    if ui.button( t("Administrar letras refinadas...") ).clicked() {
         app.open_letters();
         ui.close_menu();
     }
-    if ui.button("Administrar formas de lentejuela...").clicked() {
+    if ui.button( t("Administrar formas de lentejuela...") ).clicked() {
         app.show_sequins = true;
         ui.close_menu();
     }
-    if ui.button("Administrar fijaciones de lentejuela...").clicked() {
+    if ui.button( t("Administrar fijaciones de lentejuela...") ).clicked() {
         app.show_sequins = true;
         app.edit.new_sequin_tack = true;
         ui.close_menu();
     }
-    if ui.button("Administrar alfabetos...").clicked() {
+    if ui.button( t("Administrar alfabetos...") ).clicked() {
         app.show_fonts = true;
         ui.close_menu();
     }
-    if ui.button("Convertir fuente TrueType...").clicked() {
+    if ui.button( t("Convertir fuente TrueType...") ).clicked() {
         convertir_fuente(app);
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Connection Manager setup...").clicked() {
+    if ui.button( t("Connection Manager setup...") ).clicked() {
         app.show_machines = true;
         ui.close_menu();
     }
-    if ui.button("Configuración de máquina de bling...").clicked() {
+    if ui.button( t("Configuración de máquina de bling...") ).clicked() {
         app.show_sequins = true;
-        app.message = "Máquina de bling: formas, fijaciones y parámetros de lentejuela".into();
+        app.message = t("Máquina de bling: formas, fijaciones y parámetros de lentejuela").into();
         ui.close_menu();
     }
-    if ui.button("Calibrar pantalla...").clicked() {
+    if ui.button( t("Calibrar pantalla...") ).clicked() {
         app.show_calibration = true;
         ui.close_menu();
     }
-    if ui.button("Configuración de escáner...").clicked() {
+    if ui.button( t("Configuración de escáner...") ).clicked() {
         app.show_scanner = true;
         ui.close_menu();
     }
-    if ui.button("Runtime de máquina...").clicked() {
+    if ui.button( t("Runtime de máquina...") ).clicked() {
         app.show_machines = true;
-        app.message = "Conexiones de máquina disponibles en Hardware Setup".into();
+        app.message = t("Conexiones de máquina disponibles en Hardware Setup").into();
         ui.close_menu();
     }
 }
 
 fn ventana(ui: &mut Ui, app: &mut App) {
-    if ui.checkbox(&mut app.show_props, "Propiedades de objeto").changed() {
+    if ui.checkbox(&mut app.show_props, t("Propiedades de objeto") ).changed() {
         if app.show_props {
             app.right_open = true;
         }
         app.right_tab = 0;
         ui.close_menu();
     }
-    if ui.button("Lista color-objeto").clicked() {
+    if ui.button( t("Lista color-objeto") ).clicked() {
         app.show_props = true;
         app.right_open = true;
         app.right_tab = 1;
         ui.close_menu();
     }
-    if ui.button("Hilos").clicked() {
+    if ui.button( t("Hilos") ).clicked() {
         app.show_props = true;
         app.right_open = true;
         app.right_tab = 2;
         ui.close_menu();
     }
-    if ui.button("Clipart de bordado").clicked() {
+    if ui.button( t("Clipart de bordado") ).clicked() {
         app.show_props = true;
         app.right_open = true;
         app.right_tab = 3;
@@ -3227,8 +3195,8 @@ fn ventana(ui: &mut Ui, app: &mut App) {
     }
     ui.separator();
     if ui
-        .button("Nuevo grupo de pestañas...")
-        .on_hover_text("Mete la pestaña activa en el primer grupo libre (máximo 5)")
+        .button(t("Nuevo grupo de pestañas..."))
+        .on_hover_text( t("Mete la pestaña activa en el primer grupo libre (máximo 5)") )
         .clicked()
     {
         app.new_tab_group();
@@ -3236,12 +3204,12 @@ fn ventana(ui: &mut Ui, app: &mut App) {
     }
     let actual = app.tab_group(app.active_doc);
     let mut cerrar = false;
-    ui.menu_button("Mover a grupo de pestañas", |ui| {
+    ui.menu_button( t("Mover a grupo de pestañas") , |ui| {
         for g in 0u8..5 {
             let texto = if actual == Some(g) {
-                format!("Grupo {}  (actual)", g + 1)
+                tf("Grupo {}  (actual)", &[&format!("{:}", g + 1)])
             } else {
-                format!("Grupo {}", g + 1)
+                tf("Grupo {}", &[&format!("{:}", g + 1)])
             };
             if ui.button(texto).clicked() {
                 app.move_tab_group(Some(g));
@@ -3251,7 +3219,7 @@ fn ventana(ui: &mut Ui, app: &mut App) {
         }
         ui.separator();
         if ui
-            .add_enabled(actual.is_some(), egui::Button::new("Quitar del grupo"))
+            .add_enabled(actual.is_some(), egui::Button::new(t("Quitar del grupo")))
             .clicked()
         {
             app.move_tab_group(None);
@@ -3263,42 +3231,56 @@ fn ventana(ui: &mut Ui, app: &mut App) {
         ui.close_menu();
     }
     if ui
-        .add_enabled(!app.split_view, egui::Button::new("Dividir ventana"))
-        .on_hover_text("Dos vistas del mismo documento, lado a lado")
+        .add_enabled(!app.split_view, egui::Button::new( t("Dividir ventana") ))
+        .on_hover_text( t("Dos vistas del mismo documento, lado a lado") )
         .clicked()
     {
         app.split_view = true;
-        app.message = "Ventana dividida: dos vistas del mismo documento".into();
+        app.message = t("Ventana dividida: dos vistas del mismo documento").into();
         ui.close_menu();
     }
     if ui
-        .add_enabled(app.split_view, egui::Button::new("Eliminar mosaico"))
-        .on_hover_text("Vuelve a la vista única")
+        .add_enabled(app.split_view, egui::Button::new( t("Eliminar mosaico") ))
+        .on_hover_text( t("Vuelve a la vista única") )
         .clicked()
     {
         app.split_view = false;
-        app.message = "Mosaico eliminado: vista única".into();
+        app.message = t("Mosaico eliminado: vista única").into();
         ui.close_menu();
     }
     ui.separator();
-    ui.menu_button("Tema", |ui| {
-        ui.selectable_value(&mut app.dark, false, "Claro");
-        ui.selectable_value(&mut app.dark, true, "Oscuro");
+    ui.menu_button( t("Idioma") , |ui| {
+        let anterior = i18n::current().code;
+        let mut activo = anterior;
+        for idioma in i18n::languages() {
+            let opcion = ui.selectable_value(&mut activo, idioma.code, idioma.name);
+            if !idioma.authors.is_empty() {
+                opcion.on_hover_text(idioma.authors);
+            }
+        }
+        if activo != anterior {
+            i18n::set(activo);
+            ui.close_menu();
+        }
     });
-    ui.menu_button("Barras de herramientas", |ui| {
-        ui.checkbox(&mut app.show_toolbar1, "Estándar");
-        ui.checkbox(&mut app.show_toolbar2, "Ver");
-        ui.checkbox(&mut app.show_toolbox, "Toolbox");
-        ui.checkbox(&mut app.show_toolbar3, "Puntadas / Efectos");
-        ui.checkbox(&mut app.show_graphics_palette, "Graphics Digitizing");
-        ui.checkbox(&mut app.show_traditional_palette, "Traditional Digitizing");
+    ui.menu_button( t("Tema") , |ui| {
+        ui.selectable_value(&mut app.dark, false, t("Claro"));
+        ui.selectable_value(&mut app.dark, true, t("Oscuro"));
+    });
+    ui.menu_button( t("Barras de herramientas") , |ui| {
+        ui.checkbox(&mut app.show_toolbar1, t("Estándar"));
+        ui.checkbox(&mut app.show_toolbar2, t("Ver"));
+        ui.checkbox(&mut app.show_toolbox, t("Toolbox"));
+        ui.checkbox(&mut app.show_toolbar3, t("Puntadas / Efectos"));
+        ui.checkbox(&mut app.show_graphics_palette, t("Graphics Digitizing"));
+        ui.checkbox(&mut app.show_traditional_palette, t("Traditional Digitizing"));
         ui.separator();
         let names: Vec<String> = app
             .toolbar_groups
             .iter()
             .map(|g| g.name.clone())
             .collect();
-        ui.menu_button("Grupos", |ui| {
+        ui.menu_button(t("Grupos"), |ui| {
             for (i, name) in names.iter().enumerate() {
                 if ui.button(name).clicked() {
                     apply_toolbar_group(app, i);
@@ -3306,70 +3288,70 @@ fn ventana(ui: &mut Ui, app: &mut App) {
                 }
             }
             ui.separator();
-            if ui.button("Guardar grupo actual...").clicked() {
+            if ui.button(t("Guardar grupo actual...")).clicked() {
                 app.show_groups = true;
                 ui.close_menu();
             }
-            if ui.button("Administrar grupos...").clicked() {
+            if ui.button(t("Administrar grupos...")).clicked() {
                 app.show_groups = true;
                 ui.close_menu();
             }
         });
     });
-    ui.menu_button("Dockers", |ui| {
-        if ui.button("Propiedades de objeto").clicked() {
+    ui.menu_button( t("Dockers") , |ui| {
+        if ui.button(t("Propiedades de objeto")).clicked() {
             app.show_props = true;
             app.right_open = true;
             app.right_tab = 0;
             ui.close_menu();
         }
-        if ui.button("Lista color-objeto").clicked() {
+        if ui.button(t("Lista color-objeto")).clicked() {
             app.show_props = true;
             app.right_open = true;
             app.right_tab = 1;
             ui.close_menu();
         }
-        if ui.button("Hilos").clicked() {
+        if ui.button(t("Hilos")).clicked() {
             app.show_props = true;
             app.right_open = true;
             app.right_tab = 2;
             ui.close_menu();
         }
-        if ui.button("Clipart de bordado").clicked() {
+        if ui.button(t("Clipart de bordado")).clicked() {
             app.show_props = true;
             app.right_open = true;
             app.right_tab = 3;
             ui.close_menu();
         }
     });
-    if ui.button("Kiosco de lettering").clicked() {
+    if ui.button( t("Kiosco de lettering") ).clicked() {
         set_tool(app, Tool::Lettering);
-        app.message = "Lettering: haz clic en el lienzo para colocar el texto".into();
+        app.message = t("Lettering: haz clic en el lienzo para colocar el texto").into();
         ui.close_menu();
     }
-    if ui.button("Más ventanas...").clicked() {
+    if ui.button( t("Más ventanas...") ).clicked() {
         app.show_windows = true;
         ui.close_menu();
     }
 }
 
 fn ayuda(ui: &mut Ui, app: &mut App) {
-    if ui.button("Temas de ayuda").clicked() {
+    if ui.button( t("Temas de ayuda") ).clicked() {
         if let Err(e) =
             crate::platform::open_external("https://github.com/edubox/EmbroideryCraft#readme")
         {
-            app.message = format!("No se pudo abrir el navegador: {e}");
+            app.message = tf("No se pudo abrir el navegador: {}", &[&format!("{e:}")]);
         }
         ui.close_menu();
     }
-    if ui.button("Documentación (GitHub)").clicked() {
+    if ui.button( t("Documentación (GitHub)") ).clicked() {
         if let Err(e) = crate::platform::open_external("https://github.com/edubox/EmbroideryCraft")
         {
-            app.message = format!("No se pudo abrir el navegador: {e}");
+            app.message = tf("No se pudo abrir el navegador: {}", &[&format!("{e:}")]);
         }
         ui.close_menu();
     }
-    if ui.button("Cargar diseño de ejemplo").clicked() {
+    if ui.button( t("Cargar diseño de ejemplo") ).clicked() {
         app.design = Some(design::sample_design());
         app.edit.objects.clear();
         app.edit.pending.clear();
@@ -3379,15 +3361,12 @@ fn ayuda(ui: &mut Ui, app: &mut App) {
         app.viewer.reset();
         ui.close_menu();
     }
-    if ui.button("Comprobar actualizaciones").clicked() {
-        app.message = format!(
-            "EmbroideryCraft {} - esta es la versión más reciente publicada",
-            env!("CARGO_PKG_VERSION")
-        );
+    if ui.button( t("Comprobar actualizaciones") ).clicked() {
+        app.message = tf("EmbroideryCraft {} - esta es la versión más reciente publicada", &[&format!("{:}", env!("CARGO_PKG_VERSION"))]);
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Acerca de EmbroideryCraft...").clicked() {
+    if ui.button( t("Acerca de EmbroideryCraft...") ).clicked() {
         app.show_about = true;
         ui.close_menu();
     }

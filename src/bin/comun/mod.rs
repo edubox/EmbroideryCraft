@@ -5,6 +5,7 @@
 //! accesos directos al perfil y la entrada de «Aplicaciones instaladas» a
 //! `HKCU`. No hace falta administrador y no se toca nada del sistema.
 
+use crate::i18n::{t, tf};
 use semver::Version;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -75,19 +76,19 @@ pub fn path_inside(child: &Path, parent: &Path) -> bool {
 /// Devuelve un mensaje si la carpeta de destino no es válida.
 pub fn destination_problem(source: &Path, destination: &Path) -> Option<&'static str> {
     if destination.as_os_str().is_empty() || destination.parent().is_none() {
-        return Some("Elige una carpeta concreta, no la raíz de una unidad.");
+        return Some(t("Elige una carpeta concreta, no la raíz de una unidad."));
     }
     if same_path(source, destination) {
         return Some(
-            "La carpeta de instalación no puede ser la misma que la carpeta del instalador.",
+            t("La carpeta de instalación no puede ser la misma que la carpeta del instalador."),
         );
     }
     if path_inside(destination, source) {
-        return Some("Elige una carpeta fuera de la carpeta del instalador.");
+        return Some(t("Elige una carpeta fuera de la carpeta del instalador."));
     }
     if path_inside(source, destination) {
         return Some(
-            "La carpeta del instalador está dentro de la carpeta de instalación. Ejecútalo desde la carpeta descargada.",
+            t("La carpeta del instalador está dentro de la carpeta de instalación. Ejecútalo desde la carpeta descargada."),
         );
     }
     None
@@ -238,7 +239,7 @@ pub fn launch_app(dir: &Path) -> Result<(), String> {
         .current_dir(dir)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("No se pudo abrir EmbroideryCraft: {e}"))
+        .map_err(|e| tf("No se pudo abrir EmbroideryCraft: {}", &[&format!("{e}")]))
 }
 
 pub struct InstallRequest {
@@ -264,52 +265,52 @@ pub fn install(
 
     for file in [APP_EXE, UNINSTALLER_EXE] {
         if !source.join(file).is_file() {
-            return Err(format!(
-                "Falta {file} en la carpeta del instalador:\n{}",
-                source.display()
+            return Err(tf(
+                "Falta {} en la carpeta del instalador:\n{}",
+                &[&format!("{file}"), &source.display().to_string()],
             ));
         }
     }
 
     if is_locked(&destination.join(APP_EXE)) {
-        return Err("Cierra EmbroideryCraft antes de instalar o actualizar.".to_string());
+        return Err(t("Cierra EmbroideryCraft antes de instalar o actualizar.").to_string());
     }
 
     let parent = destination
         .parent()
-        .ok_or_else(|| "La carpeta de instalación no tiene una carpeta padre.".to_string())?;
+        .ok_or_else(|| t("La carpeta de instalación no tiene una carpeta padre.").to_string())?;
     fs::create_dir_all(parent).map_err(|e| {
-        format!(
-            "No se pudo crear la carpeta de instalación {}:\n{e}",
-            parent.display()
+        tf(
+            "No se pudo crear la carpeta de instalación {}:\n{}",
+            &[&parent.display().to_string(), &format!("{e}")],
         )
     })?;
 
     let stage = sibling(&destination, "nuevo");
     if stage.exists() {
         fs::remove_dir_all(&stage).map_err(|e| {
-            format!(
-                "No se pudo limpiar una instalación anterior en {}:\n{e}",
-                stage.display()
+            tf(
+                "No se pudo limpiar una instalación anterior en {}:\n{}",
+                &[&stage.display().to_string(), &format!("{e}")],
             )
         })?;
     }
 
     let result = (|| {
-        progress("Copiando archivos...", 0.05);
+        progress(t("Copiando archivos..."), 0.05);
         copy_tree(&source, &stage, progress)?;
 
-        progress("Instalando los archivos nuevos...", 0.78);
+        progress(t("Instalando los archivos nuevos..."), 0.78);
         let backup = replace_dir(&stage, &destination)?;
         let mut warnings = Vec::new();
         if let Some(backup) = backup {
-            warnings.push(format!(
+            warnings.push(tf(
                 "No se pudo borrar la copia anterior ({}). Puedes eliminarla a mano.",
-                backup.display()
+                &[&backup.display().to_string()],
             ));
         }
 
-        progress("Creando accesos directos...", 0.87);
+        progress(t("Creando accesos directos..."), 0.87);
         if let Err(error) = create_shortcut(
             &start_menu_shortcut(),
             &destination.join(APP_EXE),
@@ -327,14 +328,14 @@ pub fn install(
             }
         }
 
-        progress("Registrando la desinstalación...", 0.94);
+        progress(t("Registrando la desinstalación..."), 0.94);
         registry::write_install(
             &request.version,
             &destination,
             estimated_size_kb(&destination),
         )?;
 
-        progress("Listo", 1.0);
+        progress(t("Listo"), 1.0);
         Ok(InstallReport { warnings })
     })();
 
@@ -359,12 +360,12 @@ fn sibling(destination: &Path, tag: &str) -> PathBuf {
 fn collect_files(root: &Path, relative: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     let dir = root.join(relative);
     let entries = fs::read_dir(&dir)
-        .map_err(|e| format!("No se pudo leer {}:\n{e}", dir.display()))?;
+        .map_err(|e| tf("No se pudo leer {}:\n{}", &[&dir.display().to_string(), &format!("{e}")]))?;
     for entry in entries {
-        let entry = entry.map_err(|e| format!("No se pudo leer {}:\n{e}", dir.display()))?;
+        let entry = entry.map_err(|e| tf("No se pudo leer {}:\n{}", &[&dir.display().to_string(), &format!("{e}")]))?;
         let file_type = entry
             .file_type()
-            .map_err(|e| format!("No se pudo leer {}:\n{e}", entry.path().display()))?;
+            .map_err(|e| tf("No se pudo leer {}:\n{}", &[&entry.path().display().to_string(), &format!("{e}")]))?;
         let child = relative.join(entry.file_name());
         if file_type.is_dir() {
             collect_files(root, &child, files)?;
@@ -384,13 +385,13 @@ pub fn copy_tree(
     collect_files(source, Path::new(""), &mut files)?;
     files.sort();
     if files.is_empty() {
-        return Err("La carpeta del instalador está vacía.".to_string());
+        return Err(t("La carpeta del instalador está vacía.").to_string());
     }
 
     fs::create_dir_all(destination).map_err(|e| {
-        format!(
-            "No se pudo crear la carpeta temporal {}:\n{e}",
-            destination.display()
+        tf(
+            "No se pudo crear la carpeta temporal {}:\n{}",
+            &[&destination.display().to_string(), &format!("{e}")],
         )
     })?;
 
@@ -400,18 +401,17 @@ pub fn copy_tree(
         let to = destination.join(relative);
         if let Some(parent) = to.parent() {
             fs::create_dir_all(parent)
-                .map_err(|e| format!("No se pudo crear {}:\n{e}", parent.display()))?;
+                .map_err(|e| tf("No se pudo crear {}:\n{}", &[&parent.display().to_string(), &format!("{e}")]))?;
         }
         fs::copy(&from, &to).map_err(|e| {
-            format!(
-                "No se pudo copiar {} a {}:\n{e}",
-                from.display(),
-                to.display()
+            tf(
+                "No se pudo copiar {} a {}:\n{}",
+                &[&from.display().to_string(), &to.display().to_string(), &format!("{e}")],
             )
         })?;
         let done = (index + 1) as f32 / total as f32;
         progress(
-            &format!("Copiando archivos... ({}/{total})", index + 1),
+            &tf("Copiando archivos... ({}/{})", &[&format!("{}", index + 1), &format!("{total}")]),
             0.05 + 0.70 * done,
         );
     }
@@ -422,20 +422,20 @@ pub fn copy_tree(
 /// renombrar, intenta restaurar la instalación anterior.
 fn replace_dir(stage: &Path, destination: &Path) -> Result<Option<PathBuf>, String> {
     if !stage.is_dir() {
-        return Err("No se creó la copia temporal de la instalación.".to_string());
+        return Err(t("No se creó la copia temporal de la instalación.").to_string());
     }
     if destination.exists() && !destination.is_dir() {
-        return Err(format!(
+        return Err(tf(
             "La ruta de instalación existe y no es una carpeta:\n{}",
-            destination.display()
+            &[&destination.display().to_string()],
         ));
     }
 
     if !destination.exists() {
         fs::rename(stage, destination).map_err(|e| {
-            format!(
-                "No se pudo mover la instalación a {}:\n{e}",
-                destination.display()
+            tf(
+                "No se pudo mover la instalación a {}:\n{}",
+                &[&destination.display().to_string(), &format!("{e}")],
             )
         })?;
         return Ok(None);
@@ -443,9 +443,9 @@ fn replace_dir(stage: &Path, destination: &Path) -> Result<Option<PathBuf>, Stri
 
     let backup = sibling(destination, "anterior");
     fs::rename(destination, &backup).map_err(|e| {
-        format!(
-            "No se pudo preparar la actualización de {}:\n{e}\n\nCierra EmbroideryCraft y vuelve a intentarlo.",
-            destination.display()
+        tf(
+            "No se pudo preparar la actualización de {}:\n{}\n\nCierra EmbroideryCraft y vuelve a intentarlo.",
+            &[&destination.display().to_string(), &format!("{e}")],
         )
     })?;
 
@@ -459,8 +459,9 @@ fn replace_dir(stage: &Path, destination: &Path) -> Result<Option<PathBuf>, Stri
         }
         Err(error) => {
             let _ = fs::rename(&backup, destination);
-            Err(format!(
-                "No se pudo activar la instalación nueva:\n{error}\n\nSe restauró la versión anterior."
+            Err(tf(
+                "No se pudo activar la instalación nueva:\n{}\n\nSe restauró la versión anterior.",
+                &[&format!("{error}")],
             ))
         }
     }
@@ -497,7 +498,7 @@ fn com_init() -> Result<bool, String> {
         // los objetos de shell siguen funcionando.
         Ok(false)
     } else {
-        Err(format!("No se pudo inicializar COM ({result})"))
+        Err(tf("No se pudo inicializar COM ({})", &[&format!("{result}")]))
     }
 }
 
@@ -515,9 +516,9 @@ pub fn create_shortcut(
 
     if let Some(parent) = shortcut.parent() {
         fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "No se pudo crear la carpeta del acceso directo {}:\n{e}",
-                parent.display()
+            tf(
+                "No se pudo crear la carpeta del acceso directo {}:\n{}",
+                &[&parent.display().to_string(), &format!("{e}")],
             )
         })?;
     }
@@ -539,9 +540,9 @@ pub fn create_shortcut(
         unsafe { CoUninitialize() };
     }
     result.map_err(|e| {
-        format!(
-            "No se pudo crear el acceso directo {}:\n{e}",
-            shortcut.display()
+        tf(
+            "No se pudo crear el acceso directo {}:\n{}",
+            &[&shortcut.display().to_string(), &format!("{e}")],
         )
     })
 }
@@ -572,9 +573,9 @@ pub fn shortcut_target(shortcut: &Path) -> Result<PathBuf, String> {
         unsafe { CoUninitialize() };
     }
     result.map_err(|e| {
-        format!(
-            "No se pudo leer el acceso directo {}:\n{e}",
-            shortcut.display()
+        tf(
+            "No se pudo leer el acceso directo {}:\n{}",
+            &[&shortcut.display().to_string(), &format!("{e}")],
         )
     })
 }
@@ -586,7 +587,7 @@ pub fn remove_shortcut_for(shortcut: &Path, install_dir: &Path) -> Result<bool, 
     let target = shortcut_target(shortcut)?;
     if path_inside(&target, install_dir) {
         fs::remove_file(shortcut)
-            .map_err(|e| format!("No se pudo borrar {}:\n{e}", shortcut.display()))?;
+            .map_err(|e| tf("No se pudo borrar {}:\n{}", &[&shortcut.display().to_string(), &format!("{e}")]))?;
         Ok(true)
     } else {
         Ok(false)
@@ -601,20 +602,21 @@ pub struct UninstallInfo {
 pub fn uninstall_info(exe_dir: &Path) -> Result<UninstallInfo, String> {
     let directory = clean_dir(exe_dir);
     if directory.as_os_str().is_empty() {
-        return Err("No se pudo localizar la carpeta de instalación.".to_string());
+        return Err(t("No se pudo localizar la carpeta de instalación.").to_string());
     }
 
     let registered = registry::read_string(UNINSTALL_KEY, "InstallLocation").ok_or_else(|| {
-        "No hay ninguna instalación de EmbroideryCraft registrada en este usuario.".to_string()
+        t("No hay ninguna instalación de EmbroideryCraft registrada en este usuario.").to_string()
     })?;
     if !same_path(Path::new(&registered), &directory) {
-        return Err(format!(
-            "Esta carpeta no coincide con la instalación registrada:\n{registered}\n\nAbre «Aplicaciones instaladas» y desinstala EmbroideryCraft desde allí."
+        return Err(tf(
+            "Esta carpeta no coincide con la instalación registrada:\n{}\n\nAbre «Aplicaciones instaladas» y desinstala EmbroideryCraft desde allí.",
+            &[&registered],
         ));
     }
 
     if is_locked(&directory.join(APP_EXE)) {
-        return Err("Cierra EmbroideryCraft antes de desinstalarlo.".to_string());
+        return Err(t("Cierra EmbroideryCraft antes de desinstalarlo.").to_string());
     }
 
     Ok(UninstallInfo {
@@ -655,7 +657,7 @@ pub fn schedule_delete(directory: &Path) -> Result<(), String> {
         "@echo off\r\nping -n 3 127.0.0.1 >nul\r\nrmdir /s /q \"{directory}\"\r\ndel \"%~f0\"\r\n"
     );
     fs::write(&batch, script)
-        .map_err(|e| format!("No se pudo preparar el borrado de la carpeta:\n{e}"))?;
+        .map_err(|e| tf("No se pudo preparar el borrado de la carpeta:\n{}", &[&format!("{e}")]))?;
 
     // CREATE_NO_WINDOW: el usuario no debe ver ninguna consola.
     std::process::Command::new("cmd")
@@ -664,7 +666,7 @@ pub fn schedule_delete(directory: &Path) -> Result<(), String> {
         .creation_flags(0x0800_0000)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("No se pudo iniciar el borrado de la carpeta:\n{e}"))
+        .map_err(|e| tf("No se pudo iniciar el borrado de la carpeta:\n{}", &[&format!("{e}")]))
 }
 
 pub mod message {
@@ -800,9 +802,9 @@ pub mod registry {
         if status == ERROR_SUCCESS {
             Ok(())
         } else {
-            Err(format!(
-                "No se pudo escribir el valor «{name}» en el registro ({})",
-                status.0
+            Err(tf(
+                "No se pudo escribir el valor «{}» en el registro ({})",
+                &[&name, &format!("{}", status.0)],
             ))
         }
     }
@@ -830,9 +832,9 @@ pub mod registry {
                 None,
             );
             if status != ERROR_SUCCESS {
-                return Err(format!(
+                return Err(tf(
                     "No se pudo crear la entrada de desinstalación en el registro ({})",
-                    status.0
+                    &[&format!("{}", status.0)],
                 ));
             }
 
@@ -869,8 +871,9 @@ pub mod registry {
             None => return Ok(()),
         };
         if !same_path(Path::new(&registered), directory) {
-            return Err(format!(
-                "La entrada del registro apunta a otra carpeta:\n{registered}"
+            return Err(tf(
+                "La entrada del registro apunta a otra carpeta:\n{}",
+                &[&registered],
             ));
         }
 
@@ -880,9 +883,9 @@ pub mod registry {
         if status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND {
             Ok(())
         } else {
-            Err(format!(
+            Err(tf(
                 "No se pudo borrar la entrada de desinstalación del registro ({})",
-                status.0
+                &[&format!("{}", status.0)],
             ))
         }
     }

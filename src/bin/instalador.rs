@@ -12,6 +12,10 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+#[path = "../i18n.rs"]
+#[allow(dead_code)]
+mod i18n;
+
 #[cfg(windows)]
 #[allow(dead_code)]
 #[path = "comun/mod.rs"]
@@ -19,11 +23,12 @@ mod comun;
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("El instalador gráfico solo está disponible en Windows.");
+    eprintln!("{}", i18n::t("El instalador gráfico solo está disponible en Windows."));
 }
 
 #[cfg(windows)]
 fn main() {
+    i18n::init();
     unsafe {
         imp::run();
     }
@@ -32,6 +37,7 @@ fn main() {
 #[cfg(windows)]
 mod imp {
     use super::comun;
+    use super::i18n::{t, tf};
     use semver::Version;
     use std::cell::RefCell;
     use std::path::{Path, PathBuf};
@@ -155,7 +161,7 @@ mod imp {
         let hwnd = match CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class,
-            &HSTRING::from("Instalador de EmbroideryCraft"),
+            &HSTRING::from(t("Instalador de EmbroideryCraft")),
             style,
             80,
             60,
@@ -240,17 +246,17 @@ mod imp {
         let f_small = add_font(-13, 400);
 
         let title = child(hwnd, w!("STATIC"), "EmbroideryCraft", SS_LEFT, (26, 16, 420, 40), 0, f_title);
-        let subtitle = child(hwnd, w!("STATIC"), "Instalador para Windows", SS_LEFT, (28, 58, 420, 22), 0, f_sub);
+        let subtitle = child(hwnd, w!("STATIC"), t("Instalador para Windows"), SS_LEFT, (28, 58, 420, 22), 0, f_sub);
         let version = child(hwnd, w!("STATIC"), "", SS_RIGHT, (430, 26, 190, 24), 0, f_sub);
         let heading = child(hwnd, w!("STATIC"), "", SS_LEFT, (26, 112, 592, 30), 0, f_head);
         let body = child(hwnd, w!("STATIC"), "", SS_LEFT, (26, 148, 592, 58), 0, f_body);
-        let dest_label = child(hwnd, w!("STATIC"), "Carpeta de instalación:", SS_LEFT, (26, 216, 300, 18), 0, f_small);
+        let dest_label = child(hwnd, w!("STATIC"), t("Carpeta de instalación:"), SS_LEFT, (26, 216, 300, 18), 0, f_small);
         let dest = child(hwnd, w!("STATIC"), "", SS_LEFT, (26, 236, 462, 24), 0, f_body);
-        let browse = child(hwnd, w!("BUTTON"), "Cambiar…", BS_PUSHBUTTON, (500, 230, 118, 30), ID_BROWSE, f_body);
+        let browse = child(hwnd, w!("BUTTON"), t("Cambiar…"), BS_PUSHBUTTON, (500, 230, 118, 30), ID_BROWSE, f_body);
         let shortcut = child(
             hwnd,
             w!("BUTTON"),
-            "Crear un acceso directo en el escritorio",
+            t("Crear un acceso directo en el escritorio"),
             BS_AUTOCHECKBOX,
             (26, 276, 560, 26),
             ID_SHORTCUT,
@@ -261,14 +267,14 @@ mod imp {
         let footer = child(
             hwnd,
             w!("STATIC"),
-            "Se instala en tu carpeta de usuario; no hacen falta permisos de administrador.",
+            t("Se instala en tu carpeta de usuario; no hacen falta permisos de administrador."),
             SS_LEFT,
             (26, 402, 592, 20),
             0,
             f_small,
         );
-        let install = child(hwnd, w!("BUTTON"), "Instalar", BS_DEFPUSHBUTTON, (392, 462, 226, 40), ID_INSTALL, f_body);
-        let cancel = child(hwnd, w!("BUTTON"), "Cancelar", BS_PUSHBUTTON, (286, 462, 94, 40), ID_CANCEL, f_body);
+        let install = child(hwnd, w!("BUTTON"), t("Instalar"), BS_DEFPUSHBUTTON, (392, 462, 226, 40), ID_INSTALL, f_body);
+        let cancel = child(hwnd, w!("BUTTON"), t("Cancelar"), BS_PUSHBUTTON, (286, 462, 94, 40), ID_CANCEL, f_body);
 
         let source = std::env::current_exe()
             .ok()
@@ -281,17 +287,17 @@ mod imp {
         let installed = comun::installed_version(&destination);
         let init_error = if !source.join(comun::APP_EXE).is_file() {
             Some(
-                "No se encontró EmbroideryCraft.exe junto al instalador.\n\nExtrae el ZIP completo y ejecuta «Instalar EmbroideryCraft.exe» desde esa carpeta."
+                t("No se encontró EmbroideryCraft.exe junto al instalador.\n\nExtrae el ZIP completo y ejecuta «Instalar EmbroideryCraft.exe» desde esa carpeta.")
                     .to_string(),
             )
         } else if !source.join(comun::UNINSTALLER_EXE).is_file() {
             Some(
-                "Falta «Desinstalar EmbroideryCraft.exe» junto al instalador.\n\nExtrae de nuevo el ZIP completo."
+                t("Falta «Desinstalar EmbroideryCraft.exe» junto al instalador.\n\nExtrae de nuevo el ZIP completo.")
                     .to_string(),
             )
         } else if package.is_none() {
             Some(
-                "No se pudo leer la versión de EmbroideryCraft.exe.\n\nDescarga de nuevo el paquete."
+                t("No se pudo leer la versión de EmbroideryCraft.exe.\n\nDescarga de nuevo el paquete.")
                     .to_string(),
             )
         } else {
@@ -352,12 +358,12 @@ mod imp {
             set_text(ui.dest, &ui.destination.display().to_string());
 
             if let Some(problem) = &ui.init_error {
-                set_text(ui.heading, "No se puede instalar");
+                set_text(ui.heading, t("No se puede instalar"));
                 set_text(ui.body, problem);
                 set_text(ui.status, "");
                 set_text(ui.footer, "");
-                set_text(ui.cancel, "Cerrar");
-                set_text(ui.install, "Instalar");
+                set_text(ui.cancel, t("Cerrar"));
+                set_text(ui.install, t("Instalar"));
                 for h in [ui.install, ui.browse, ui.shortcut, ui.dest_label, ui.dest] {
                     unsafe {
                         let _ = EnableWindow(h, false);
@@ -377,59 +383,57 @@ mod imp {
                         .map(|package| comun::action(ui.installed.as_ref(), package));
                     let (heading, body, button) = match action {
                         Some(comun::Action::Install) => (
-                            format!("Instalar EmbroideryCraft{pkg}"),
-                            "Se copiarán los archivos del programa, se crearán los accesos \
-                             directos y podrás desinstalarlo desde «Aplicaciones instaladas»."
+                            tf("Instalar EmbroideryCraft{}", &[&pkg]),
+                            t("Se copiarán los archivos del programa, se crearán los accesos \
+                             directos y podrás desinstalarlo desde «Aplicaciones instaladas».")
                                 .to_string(),
-                            "Instalar".to_string(),
+                            t("Instalar").to_string(),
                         ),
                         Some(comun::Action::Update) => (
-                            format!(
-                                "Actualizar EmbroideryCraft{pkg}",
-                            ),
-                            format!(
+                            tf("Actualizar EmbroideryCraft{}", &[&pkg]),
+                            tf(
                                 "Tienes instalada la versión {}. Se conservarán tus diseños, \
                                  preferencias y la lista de recientes.",
-                                ui.installed
+                                &[&ui.installed
                                     .as_ref()
                                     .map(|v| v.to_string())
-                                    .unwrap_or_default()
+                                    .unwrap_or_default()],
                             ),
-                            "Actualizar".to_string(),
+                            t("Actualizar").to_string(),
                         ),
                         Some(comun::Action::Reinstall) => (
-                            format!("Reinstalar EmbroideryCraft{pkg}"),
-                            "Esta versión ya está instalada. Puedes volver a copiar los \
-                             archivos para reparar la instalación."
+                            tf("Reinstalar EmbroideryCraft{}", &[&pkg]),
+                            t("Esta versión ya está instalada. Puedes volver a copiar los \
+                             archivos para reparar la instalación.")
                                 .to_string(),
-                            "Reinstalar".to_string(),
+                            t("Reinstalar").to_string(),
                         ),
                         _ => (
                             format!("EmbroideryCraft{pkg}"),
-                            "Preparado para instalar.".to_string(),
-                            "Instalar".to_string(),
+                            t("Preparado para instalar.").to_string(),
+                            t("Instalar").to_string(),
                         ),
                     };
                     set_text(ui.heading, &heading);
                     set_text(ui.body, &body);
                     set_text(ui.install, &button);
-                    set_text(ui.cancel, "Cancelar");
+                    set_text(ui.cancel, t("Cancelar"));
                     set_text(ui.status, "");
                     set_text(
                         ui.footer,
-                        "Se instala en tu carpeta de usuario; no hacen falta permisos de administrador.",
+                        t("Se instala en tu carpeta de usuario; no hacen falta permisos de administrador."),
                     );
                     for h in [ui.install, ui.browse, ui.shortcut, ui.dest_label, ui.dest] {
                         unsafe {
                             let _ = EnableWindow(h, true);
                         }
                     }
-                    set_text(ui.cancel, "Cancelar");
+                    set_text(ui.cancel, t("Cancelar"));
                 }
                 Phase::Working => {
-                    set_text(ui.heading, "Instalando EmbroideryCraft…");
-                    set_text(ui.body, "Copia los archivos, crea los accesos y registra el desinstalador.");
-                    set_text(ui.install, "Instalar");
+                    set_text(ui.heading, t("Instalando EmbroideryCraft…"));
+                    set_text(ui.body, t("Copia los archivos, crea los accesos y registra el desinstalador."));
+                    set_text(ui.install, t("Instalar"));
                     for h in [ui.install, ui.browse, ui.shortcut, ui.cancel] {
                         unsafe {
                             let _ = EnableWindow(h, false);
@@ -437,21 +441,22 @@ mod imp {
                     }
                 }
                 Phase::Done => {
-                    set_text(ui.heading, &format!("EmbroideryCraft{pkg} está listo"));
+                    set_text(ui.heading, &tf("EmbroideryCraft{} está listo", &[&pkg]));
                     let extra = if ui.warnings.is_empty() {
                         String::new()
                     } else {
-                        format!("\n\nAviso: {}", ui.warnings.join(" "))
+                        format!("\n\n{}", tf("Aviso: {}", &[&ui.warnings.join(" ")]))
                     };
                     set_text(
                         ui.body,
-                        &format!(
-                            "La instalación terminó correctamente.\nBusca EmbroideryCraft en el menú Inicio.{extra}"
+                        &tf(
+                            "La instalación terminó correctamente.\nBusca EmbroideryCraft en el menú Inicio.{}",
+                            &[&extra],
                         ),
                     );
                     set_text(ui.status, "");
-                    set_text(ui.install, "Abrir EmbroideryCraft");
-                    set_text(ui.cancel, "Cerrar");
+                    set_text(ui.install, t("Abrir EmbroideryCraft"));
+                    set_text(ui.cancel, t("Cerrar"));
                     for h in [ui.install, ui.cancel] {
                         unsafe {
                             let _ = EnableWindow(h, true);
@@ -464,12 +469,12 @@ mod imp {
                     }
                 }
                 Phase::Failed => {
-                    set_text(ui.heading, "No se pudo instalar");
-                    let message = ui.error.clone().unwrap_or_else(|| "Error desconocido.".into());
+                    set_text(ui.heading, t("No se pudo instalar"));
+                    let message = ui.error.clone().unwrap_or_else(|| t("Error desconocido.").into());
                     set_text(ui.body, &message);
                     set_text(ui.status, "");
-                    set_text(ui.install, "Reintentar");
-                    set_text(ui.cancel, "Cerrar");
+                    set_text(ui.install, t("Reintentar"));
+                    set_text(ui.cancel, t("Cerrar"));
                     for h in [ui.install, ui.browse, ui.shortcut, ui.cancel, ui.dest_label, ui.dest] {
                         unsafe {
                             let _ = EnableWindow(h, true);
@@ -499,7 +504,7 @@ mod imp {
             return;
         };
         if let Some(problem) = comun::destination_problem(&source, &destination) {
-            comun::message::error(problem, "Instalador de EmbroideryCraft");
+            comun::message::error(problem, t("Instalador de EmbroideryCraft"));
             return;
         }
         let hwnd = UI.with(|slot| slot.borrow().as_ref().map(|ui| ui.hwnd).unwrap_or_default());
@@ -677,7 +682,7 @@ mod imp {
                                     .unwrap_or_default()
                             });
                             if let Err(error) = comun::launch_app(&destination) {
-                                comun::message::error(&error, "Instalador de EmbroideryCraft");
+                                comun::message::error(&error, t("Instalador de EmbroideryCraft"));
                             } else {
                                 let _ = DestroyWindow(hwnd);
                             }
@@ -707,7 +712,7 @@ mod imp {
                                     .unwrap_or_else(|| PathBuf::from("C:\\"))
                             };
                             if let Some(folder) = rfd::FileDialog::new()
-                                .set_title("Elegir carpeta de instalación")
+                                .set_title(t("Elegir carpeta de instalación"))
                                 .set_directory(start)
                                 .pick_folder()
                             {

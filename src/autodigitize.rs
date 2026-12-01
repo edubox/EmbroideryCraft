@@ -15,6 +15,7 @@
 //! El color de cada forma es la media de sus píxeles; el llamador lo asigna
 //! al hilo más cercano de la paleta.
 
+use crate::i18n::tf;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -75,7 +76,7 @@ pub fn trace_png(path: &Path, target_w_mm: f32) -> Result<Vec<TracedShape>, Stri
 
 /// Carga una imagen y la vectoriza con todos los ajustes de trazado.
 pub fn trace_png_with(path: &Path, opts: &TraceOptions) -> Result<Vec<TracedShape>, String> {
-    let img = image::open(path).map_err(|e| format!("No se pudo leer la imagen: {e}"))?;
+    let img = image::open(path).map_err(|e| tf("No se pudo leer la imagen: {}", &[&format!("{e}")]))?;
     Ok(trace_rgba_with(&img.to_rgba8(), opts))
 }
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 //! Conexiones a máquinas de bordar (base de F5).
 //!
 //! Métodos de conexión:
@@ -12,6 +12,7 @@
 
 use std::io::Write;
 use std::time::Duration;
+use crate::i18n::{t, tf};
 
 /// Formatos en los que la app puede escribir (los mismos de `formats::write_any`).
 /// Los tres primeros son los que lee la Caydo CE01.
@@ -42,10 +43,10 @@ pub enum LinkKind {
 impl LinkKind {
     pub fn label(&self) -> &'static str {
         match self {
-            LinkKind::Serial { .. } => "Serie (COM)",
-            LinkKind::Tcp { .. } => "TCP / LAN",
-            LinkKind::Folder { .. } => "Carpeta vigilada",
-            LinkKind::Simulator => "Simulador",
+            LinkKind::Serial { .. } => t("Serie (COM)"),
+            LinkKind::Tcp { .. } => t("TCP / LAN"),
+            LinkKind::Folder { .. } => t("Carpeta vigilada"),
+            LinkKind::Simulator => t("Simulador"),
         }
     }
 
@@ -55,7 +56,7 @@ impl LinkKind {
             LinkKind::Serial { port, baud } => format!("{} @ {}", port, baud),
             LinkKind::Tcp { host, port } => format!("{}:{}", host, port),
             LinkKind::Folder { path } => path.clone(),
-            LinkKind::Simulator => "sin hardware".into(),
+            LinkKind::Simulator => t("sin hardware").into(),
         }
     }
 }
@@ -74,7 +75,7 @@ pub struct MachineConnection {
 impl MachineConnection {
     pub fn new_simulator() -> Self {
         MachineConnection {
-            name: "Simulador de máquina".into(),
+            name: t("Simulador de máquina").into(),
             kind: LinkKind::Simulator,
             format: "dst".into(),
             auto_download: true,
@@ -87,7 +88,7 @@ impl MachineConnection {
     /// es el formato por defecto. El usuario puede cambiarlo en la conexión.
     pub fn new_caydo(folder: String) -> Self {
         MachineConnection {
-            name: "Caydo (USB)".into(),
+            name: t("Caydo (USB)").into(),
             kind: LinkKind::Folder { path: folder },
             format: "pes".into(),
             auto_download: true,
@@ -104,7 +105,7 @@ fn open_serial(port: &str, baud: u32) -> Result<Box<dyn serialport::SerialPort>,
         .flow_control(serialport::FlowControl::Hardware)
         .timeout(Duration::from_secs(10))
         .open()
-        .map_err(|e| format!("No se pudo abrir {}: {}", port, e))
+        .map_err(|e| tf("No se pudo abrir {}: {}", &[&format!("{:}", port), &format!("{:}", e)]))
 }
 
 /// Escribe en trozos de 256 bytes e informa del progreso (0.0–1.0). El
@@ -123,7 +124,7 @@ where
         write(chunk)?;
         done += chunk.len();
         if !progress(done as f32 / total) {
-            return Err("Envío cancelado".into());
+            return Err(t("Envío cancelado").into());
         }
     }
     Ok(())
@@ -139,7 +140,7 @@ pub fn send_with(
     progress: &mut dyn FnMut(f32) -> bool,
 ) -> Result<String, String> {
     if !progress(0.0) {
-        return Err("Envío cancelado".into());
+        return Err(t("Envío cancelado").into());
     }
     match &conn.kind {
         LinkKind::Serial { port, baud } => {
@@ -148,54 +149,45 @@ pub fn send_with(
                 bytes,
                 |chunk| {
                     sp.write_all(chunk)
-                        .map_err(|e| format!("Error de escritura en {}: {}", port, e))
+                        .map_err(|e| tf("Error de escritura en {}: {}", &[&format!("{:}", port), &format!("{:}", e)]))
                 },
                 progress,
             )?;
             sp.flush().map_err(|e| e.to_string())?;
-            Ok(format!(
-                "{} bytes enviados por {} a {} baudios",
-                bytes.len(),
-                port,
-                baud
-            ))
+            Ok(tf("{} bytes enviados por {} a {} baudios", &[&format!("{:}", bytes.len()), &format!("{:}", port), &format!("{:}", baud)]))
         }
         LinkKind::Tcp { host, port } => {
             let mut s = std::net::TcpStream::connect((host.as_str(), *port))
-                .map_err(|e| format!("No se pudo conectar a {}: {}", host, e))?;
+                .map_err(|e| tf("No se pudo conectar a {}: {}", &[&format!("{:}", host), &format!("{:}", e)]))?;
             write_chunked(
                 bytes,
-                |chunk| s.write_all(chunk).map_err(|e| format!("Error de envío: {}", e)),
+                |chunk| s.write_all(chunk).map_err(|e| tf("Error de envío: {}", &[&format!("{:}", e)])),
                 progress,
             )?;
             s.flush().map_err(|e| e.to_string())?;
-            Ok(format!("{} bytes enviados a {}:{}", bytes.len(), host, port))
+            Ok(tf("{} bytes enviados a {}:{}", &[&format!("{:}", bytes.len()), &format!("{:}", host), &format!("{:}", port)]))
         }
         LinkKind::Folder { path } => {
-            std::fs::create_dir_all(path).map_err(|e| format!("Carpeta: {}", e))?;
+            std::fs::create_dir_all(path).map_err(|e| tf("Carpeta: {}", &[&format!("{:}", e)]))?;
             if !progress(0.2) {
-                return Err("Envío cancelado".into());
+                return Err(t("Envío cancelado").into());
             }
             // Nombre 8.3: el navegador de la máquina no ve nombres largos,
             // con acentos o con la extensión en minúsculas.
             let file = std::path::Path::new(path).join(crate::caydo::file_name(name, &conn.format));
-            std::fs::write(&file, bytes).map_err(|e| format!("Escritura: {}", e))?;
+            std::fs::write(&file, bytes).map_err(|e| tf("Escritura: {}", &[&format!("{:}", e)]))?;
             progress(1.0);
-            Ok(format!("Guardado en carpeta vigilada: {}", file.display()))
+            Ok(tf("Guardado en carpeta vigilada: {}", &[&format!("{:}", file.display())]))
         }
         LinkKind::Simulator => {
             // Simula el handshake para que la barra de progreso sea visible.
             for step in 1..=12 {
                 std::thread::sleep(Duration::from_millis(25));
                 if !progress(step as f32 / 12.0) {
-                    return Err("Envío cancelado".into());
+                    return Err(t("Envío cancelado").into());
                 }
             }
-            Ok(format!(
-                "Simulador: {} bytes recibidos y verificados ({} caracteres de registro DST)",
-                bytes.len(),
-                bytes.len() / 3
-            ))
+            Ok(tf("Simulador: {} bytes recibidos y verificados ({} caracteres de registro DST)", &[&format!("{:}", bytes.len()), &format!("{:}", bytes.len() / 3)]))
         }
     }
 }

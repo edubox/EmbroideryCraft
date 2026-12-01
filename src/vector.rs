@@ -13,6 +13,7 @@
 //! Limitaciones conocidas: no se interpretan textos, degradados, imágenes
 //! incrustadas ni CSS externo (sí los atributos `fill`, `stroke` y `style`).
 
+use crate::i18n::{t, tf};
 use std::path::Path;
 
 /// Una forma vectorial lista para bordar.
@@ -32,7 +33,7 @@ pub struct VectorShape {
 
 /// Carga un archivo vectorial y devuelve sus formas en mm, centradas en (0, 0).
 pub fn load(path: &Path) -> Result<Vec<VectorShape>, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("No se pudo leer el archivo: {e}"))?;
+    let bytes = std::fs::read(path).map_err(|e| tf("No se pudo leer el archivo: {}", &[&format!("{e:}")]))?;
     let text = String::from_utf8_lossy(&bytes);
     let ext = path
         .extension()
@@ -873,7 +874,7 @@ pub fn parse_svg(text: &str) -> Result<Vec<VectorShape>, String> {
     let root = all
         .iter()
         .find(|t| t.name == "svg" && !t.close)
-        .ok_or("El archivo no contiene un elemento <svg>")?;
+        .ok_or(t("El archivo no contiene un elemento <svg>"))?;
     let vb: Option<Vec<f32>> = root.get("viewbox").map(|v| {
         v.split(|c: char| c == ',' || c.is_whitespace())
             .filter(|t| !t.is_empty())
@@ -1019,7 +1020,7 @@ pub fn parse_svg(text: &str) -> Result<Vec<VectorShape>, String> {
         }
     }
     if shapes.is_empty() {
-        return Err("El SVG no contiene formas visibles (¿solo texto o imágenes?)".into());
+        return Err(t("El SVG no contiene formas visibles (¿solo texto o imágenes?)").into());
     }
     Ok(shapes)
 }
@@ -1053,7 +1054,7 @@ fn ps_subpaths(mut path: Vec<Vec<(f32, f32)>>, cur: Vec<(f32, f32)>) -> Vec<Vec<
 /// Interpreta un EPS (o un `.ai` antiguo que empieza por `%!PS`).
 pub fn parse_eps(text: &str) -> Result<Vec<VectorShape>, String> {
     if !text.contains("%!PS") && !text.contains("%!") {
-        return Err("El archivo no parece un EPS/PostScript válido".into());
+        return Err(t("El archivo no parece un EPS/PostScript válido").into());
     }
     // Multiplicador de puntos PostScript (1/72") a mm.
     let pt_mm = 25.4 / 72.0;
@@ -1259,7 +1260,7 @@ pub fn parse_eps(text: &str) -> Result<Vec<VectorShape>, String> {
         flush(false, &mut path, &mut cur, &gs, &mut shapes);
     }
     if shapes.is_empty() {
-        return Err("El EPS no contiene trazos vectoriales legibles".into());
+        return Err(t("El EPS no contiene trazos vectoriales legibles").into());
     }
     Ok(shapes)
 }

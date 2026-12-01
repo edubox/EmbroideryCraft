@@ -5,6 +5,7 @@
 //! Lectura y escritura. Todas las coordenadas se convierten a mm absolutos
 //! con Y hacia arriba (modelo de `design.rs`). Ver `docs/formatos-notas.md`.
 
+use crate::i18n::{t, tf};
 use crate::design::{Design, Stitch, DEFAULT_PALETTE};
 
 // ---------------------------------------------------------------- builder
@@ -192,7 +193,7 @@ fn read_exp(data: &[u8]) -> Result<Design, String> {
         }
     }
     if b.design.stitches.is_empty() {
-        return Err("El archivo no contiene puntadas".into());
+        return Err(t("El archivo no contiene puntadas").into());
     }
     Ok(b.finish(None))
 }
@@ -261,7 +262,7 @@ fn write_exp(design: &Design) -> Vec<u8> {
 
 fn read_jef(data: &[u8]) -> Result<Design, String> {
     if data.len() < 116 {
-        return Err("JEF demasiado corto".into());
+        return Err(t("JEF demasiado corto").into());
     }
     let le = |o: usize| -> i32 {
         data.get(o..o + 4)
@@ -300,7 +301,7 @@ fn read_jef(data: &[u8]) -> Result<Design, String> {
         }
     }
     if b.design.stitches.is_empty() {
-        return Err("El archivo no contiene puntadas".into());
+        return Err(t("El archivo no contiene puntadas").into());
     }
     Ok(b.finish(None))
 }
@@ -355,15 +356,15 @@ fn write_jef(design: &Design) -> Vec<u8> {
 
 fn read_pes(data: &[u8]) -> Result<Design, String> {
     if data.len() < 12 {
-        return Err("PES demasiado corto".into());
+        return Err(t("PES demasiado corto").into());
     }
     let magic = &data[..8];
     if !magic.starts_with(b"#PES") && !magic.starts_with(b"#PEC") {
-        return Err("No es un archivo PES".into());
+        return Err(t("No es un archivo PES").into());
     }
     let pec_offset = i32::from_le_bytes([data[8], data[9], data[10], data[11]]) as usize;
     if pec_offset >= data.len() {
-        return Err("Offset PEC fuera de rango".into());
+        return Err(t("Offset PEC fuera de rango").into());
     }
     read_pec(&data[pec_offset..])
 }
@@ -372,7 +373,7 @@ fn read_pec(data: &[u8]) -> Result<Design, String> {
     let mut b = Builder::new();
     // "LA:" + etiqueta de 16 bytes
     if data.len() < 512 {
-        return Err("Bloque PEC demasiado corto".into());
+        return Err(t("Bloque PEC demasiado corto").into());
     }
     let label = String::from_utf8_lossy(&data[3..19]).trim().to_string();
     let color_changes = data[48] as usize; // tras 20 + 15 + 2 + 12 = 49
@@ -383,7 +384,7 @@ fn read_pec(data: &[u8]) -> Result<Design, String> {
     let mut pos = 49 + count_colors + (0x1D0 - color_changes);
     // int24le (longitud) — la usamos solo como límite blando
     if pos + 3 >= data.len() {
-        return Err("PEC sin bloque de puntadas".into());
+        return Err(t("PEC sin bloque de puntadas").into());
     }
     let len = ((data[pos] as u32) | ((data[pos + 1] as u32) << 8) | ((data[pos + 2] as u32) << 16))
         as usize;
@@ -449,7 +450,7 @@ fn read_pec(data: &[u8]) -> Result<Design, String> {
         let _ = trim; // los trims se representan como saltos
     }
     if b.design.stitches.is_empty() {
-        return Err("El archivo no contiene puntadas".into());
+        return Err(t("El archivo no contiene puntadas").into());
     }
     Ok(b.finish(Some(label)))
 }
@@ -911,15 +912,15 @@ fn vp3_colorblock(
 
 /// Lee el bloque de hilo VP3 en `pos`; devuelve su color RGB.
 fn vp3_read_thread(data: &[u8], pos: &mut usize) -> Result<[u8; 3], String> {
-    let n = *data.get(*pos).ok_or("VP3 truncado")? as usize;
+    let n = *data.get(*pos).ok_or(t("VP3 truncado"))? as usize;
     *pos += 2; // nº de colores + transición
     let mut rgb = [0u8; 3];
     for m in 0..n {
-        let c = be24(data, *pos).ok_or("VP3 truncado")?;
+        let c = be24(data, *pos).ok_or(t("VP3 truncado"))?;
         *pos += 3;
-        let parts = *data.get(*pos).ok_or("VP3 truncado")? as usize;
+        let parts = *data.get(*pos).ok_or(t("VP3 truncado"))? as usize;
         *pos += 1;
-        let l = be16(data, *pos).ok_or("VP3 truncado")? as usize;
+        let l = be16(data, *pos).ok_or(t("VP3 truncado"))? as usize;
         *pos += 2 + l;
         let _ = parts;
         if m == 0 {
@@ -929,7 +930,7 @@ fn vp3_read_thread(data: &[u8], pos: &mut usize) -> Result<[u8; 3], String> {
     *pos += 2; // tipo de hilo + grosor
     for _ in 0..3 {
         // nº de catálogo, descripción, marca
-        let l = be16(data, *pos).ok_or("VP3 truncado")? as usize;
+        let l = be16(data, *pos).ok_or(t("VP3 truncado"))? as usize;
         *pos += 2 + l;
     }
     Ok(rgb)
@@ -944,12 +945,12 @@ fn vp3_colorblock_read(
     first: bool,
 ) -> Result<usize, String> {
     pos += 3; // 00 05 00
-    let dist = be32(data, pos).ok_or("VP3 truncado")? as usize;
+    let dist = be32(data, pos).ok_or(t("VP3 truncado"))? as usize;
     pos += 4;
     let block_end = (pos + dist).min(data.len());
-    let sx = be32(data, pos).ok_or("VP3 truncado")? as i32 as f32 / 100.0;
+    let sx = be32(data, pos).ok_or(t("VP3 truncado"))? as i32 as f32 / 100.0;
     pos += 4;
-    let sy = -(be32(data, pos).ok_or("VP3 truncado")? as i32 as f32) / 100.0;
+    let sy = -(be32(data, pos).ok_or(t("VP3 truncado"))? as i32 as f32) / 100.0;
     pos += 4;
     // Salto a la posición inicial absoluta del bloque
     let dx = ((sx + cx - b.x) * 10.0).round() as i32;
@@ -994,11 +995,11 @@ fn vp3_colorblock_read(
 
 fn read_vp3(data: &[u8]) -> Result<Design, String> {
     if data.len() < 64 || &data[..5] != b"%vsm%" {
-        return Err("No es un archivo VP3".into());
+        return Err(t("No es un archivo VP3").into());
     }
     let mut pos = 6usize;
     let skip16 = |pos: &mut usize| -> Result<(), String> {
-        let l = be16(data, *pos).ok_or("VP3 truncado")? as usize;
+        let l = be16(data, *pos).ok_or(t("VP3 truncado"))? as usize;
         *pos += 2 + l;
         Ok(())
     };
@@ -1006,22 +1007,22 @@ fn read_vp3(data: &[u8]) -> Result<Design, String> {
     pos += 7;
     skip16(&mut pos)?; // notas
     pos += 32;
-    let cx = be32(data, pos).ok_or("VP3 truncado")? as i32 as f32 / 100.0;
+    let cx = be32(data, pos).ok_or(t("VP3 truncado"))? as i32 as f32 / 100.0;
     pos += 4;
-    let cy = -(be32(data, pos).ok_or("VP3 truncado")? as i32 as f32) / 100.0;
+    let cy = -(be32(data, pos).ok_or(t("VP3 truncado"))? as i32 as f32) / 100.0;
     pos += 4;
     pos += 27;
     skip16(&mut pos)?;
     pos += 24;
     skip16(&mut pos)?;
-    let n_colors = be16(data, pos).ok_or("VP3 truncado")? as usize;
+    let n_colors = be16(data, pos).ok_or(t("VP3 truncado"))? as usize;
     pos += 2;
     let mut b = Builder::new();
     for i in 0..n_colors {
         pos = vp3_colorblock_read(data, pos, cx, cy, &mut b, i == 0)?;
     }
     if b.design.stitches.is_empty() {
-        return Err("El archivo no contiene puntadas".into());
+        return Err(t("El archivo no contiene puntadas").into());
     }
     // El lector produce coordenadas en la convención de pyembroidery (Y hacia
     // abajo); el modelo de la app es Y hacia arriba.
@@ -1034,13 +1035,13 @@ fn read_vp3(data: &[u8]) -> Result<Design, String> {
 
 fn read_xxx(data: &[u8]) -> Result<Design, String> {
     if data.len() < 0x102 {
-        return Err("XXX demasiado corto".into());
+        return Err(t("XXX demasiado corto").into());
     }
-    let n_colors = le16(data, 0x27).ok_or("XXX truncado")? as usize;
+    let n_colors = le16(data, 0x27).ok_or(t("XXX truncado"))? as usize;
     let mut b = Builder::new();
     let mut pos = 0x100usize;
     loop {
-        let b1 = *data.get(pos).ok_or("XXX truncado")?;
+        let b1 = *data.get(pos).ok_or(t("XXX truncado"))?;
         pos += 1;
         if b1 == 0x7D || b1 == 0x7E {
             // salto grande: dos i16le
@@ -1053,7 +1054,7 @@ fn read_xxx(data: &[u8]) -> Result<Design, String> {
             b.delta(x, y, true);
             continue;
         }
-        let b2 = *data.get(pos).ok_or("XXX truncado")?;
+        let b2 = *data.get(pos).ok_or(t("XXX truncado"))?;
         pos += 1;
         if b1 != 0x7F {
             // XXX guarda Y hacia arriba, como nuestro modelo.
@@ -1090,7 +1091,7 @@ fn read_xxx(data: &[u8]) -> Result<Design, String> {
     }
     aplicar_hilos(&mut b, &threads);
     if b.design.stitches.is_empty() {
-        return Err("El archivo no contiene puntadas".into());
+        return Err(t("El archivo no contiene puntadas").into());
     }
     Ok(b.finish(None))
 }
@@ -1411,21 +1412,21 @@ fn hus_expand(data: &[u8], uncompressed_size: Option<usize>) -> Vec<u8> {
 
 fn read_hus(data: &[u8]) -> Result<Design, String> {
     if data.len() < 44 {
-        return Err("HUS demasiado corto".into());
+        return Err(t("HUS demasiado corto").into());
     }
-    let n_stitches = le32(data, 4).ok_or("HUS truncado")? as usize;
-    let n_colors = le32(data, 8).ok_or("HUS truncado")? as usize;
-    let command_offset = le32(data, 20).ok_or("HUS truncado")? as usize;
-    let x_offset = le32(data, 24).ok_or("HUS truncado")? as usize;
-    let y_offset = le32(data, 28).ok_or("HUS truncado")? as usize;
+    let n_stitches = le32(data, 4).ok_or(t("HUS truncado"))? as usize;
+    let n_colors = le32(data, 8).ok_or(t("HUS truncado"))? as usize;
+    let command_offset = le32(data, 20).ok_or(t("HUS truncado"))? as usize;
+    let x_offset = le32(data, 24).ok_or(t("HUS truncado"))? as usize;
+    let y_offset = le32(data, 28).ok_or(t("HUS truncado"))? as usize;
     // Hilos: índice u16le a la paleta HUS, desde el byte 42
     let mut threads = Vec::new();
     for i in 0..n_colors {
-        let idx = le16(data, 42 + i * 2).ok_or("HUS truncado")? as usize;
+        let idx = le16(data, 42 + i * 2).ok_or(t("HUS truncado"))? as usize;
         threads.push(HUS_THREADS.get(idx).copied().unwrap_or([0x1A, 0x1A, 0x1A]));
     }
     if command_offset >= x_offset || x_offset > y_offset || y_offset > data.len() {
-        return Err("HUS: offsets inválidos".into());
+        return Err(t("HUS: offsets inválidos").into());
     }
     let commands = hus_expand(&data[command_offset..x_offset], Some(n_stitches));
     let xs = hus_expand(&data[x_offset..y_offset], Some(n_stitches));
@@ -1458,7 +1459,7 @@ fn read_hus(data: &[u8]) -> Result<Design, String> {
     }
     aplicar_hilos(&mut b, &threads);
     if b.design.stitches.is_empty() {
-        return Err("El archivo no contiene puntadas".into());
+        return Err(t("El archivo no contiene puntadas").into());
     }
     Ok(b.finish(None))
 }
@@ -1494,7 +1495,7 @@ const SEW_DATA_OFFSET: usize = 0x1D78;
 
 fn read_sew(data: &[u8]) -> Result<Design, String> {
     if data.len() <= SEW_DATA_OFFSET {
-        return Err("Archivo SEW demasiado corto".into());
+        return Err(t("Archivo SEW demasiado corto").into());
     }
     let colors = le16(data, 0).unwrap_or(0) as usize;
     let mut threads = Vec::new();
@@ -1630,14 +1631,14 @@ fn write_le24(out: &mut Vec<u8>, v: i32) {
 
 fn read_pcs(data: &[u8]) -> Result<Design, String> {
     if data.len() < 5 {
-        return Err("Archivo PCS demasiado corto".into());
+        return Err(t("Archivo PCS demasiado corto").into());
     }
     let colors = le16(data, 2).unwrap_or(0) as usize;
     let mut pos = 4usize;
     let mut threads = Vec::new();
     for _ in 0..colors {
         let Some(rgb) = be24(data, pos) else {
-            return Err("Tabla de hilos PCS truncada".into());
+            return Err(t("Tabla de hilos PCS truncada").into());
         };
         threads.push([(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]);
         pos += 4; // RGB (3) + byte reservado
@@ -1739,7 +1740,7 @@ fn u01_record(out: &mut Vec<u8>, dx: i32, dy: i32, jump: bool) {
 
 fn read_u01(data: &[u8]) -> Result<Design, String> {
     if data.len() <= 0x100 {
-        return Err("Archivo U01 demasiado corto".into());
+        return Err(t("Archivo U01 demasiado corto").into());
     }
     let mut b = Builder::new();
     let mut pos = 0x100;
@@ -1854,12 +1855,12 @@ const SHV_PALETTE: [[u8; 3]; 43] = [
 fn read_shv(data: &[u8]) -> Result<Design, String> {
     let mut pos = 0x56usize;
     let Some(&name_len) = data.get(pos) else {
-        return Err("Archivo SHV demasiado corto".into());
+        return Err(t("Archivo SHV demasiado corto").into());
     };
     pos += 1;
     let name_len = name_len as usize;
     if pos + name_len + 2 > data.len() {
-        return Err("Cabecera SHV truncada".into());
+        return Err(t("Cabecera SHV truncada").into());
     }
     let name = String::from_utf8_lossy(&data[pos..pos + name_len]).to_string();
     pos += name_len;
@@ -1870,7 +1871,7 @@ fn read_shv(data: &[u8]) -> Result<Design, String> {
     let skip = ((height as f32) / 2.0).ceil() as usize * width;
     pos += 4 + skip;
     let Some(&color_count) = data.get(pos) else {
-        return Err("Tabla de colores SHV truncada".into());
+        return Err(t("Tabla de colores SHV truncada").into());
     };
     let color_count = color_count as usize;
     pos += 1 + 18;
@@ -1880,10 +1881,10 @@ fn read_shv(data: &[u8]) -> Result<Design, String> {
     let mut per_color: Vec<usize> = Vec::new();
     for _ in 0..color_count {
         let Some(count) = be32(data, pos) else {
-            return Err("Tabla de hilos SHV truncada".into());
+            return Err(t("Tabla de hilos SHV truncada").into());
         };
         let Some(&code) = data.get(pos + 4) else {
-            return Err("Tabla de hilos SHV truncada".into());
+            return Err(t("Tabla de hilos SHV truncada").into());
         };
         threads.push(SHV_PALETTE[code as usize % SHV_PALETTE.len()]);
         per_color.push(count as usize);
@@ -1943,9 +1944,9 @@ fn read_shv(data: &[u8]) -> Result<Design, String> {
 /// abajo (se niega). Referencia: `JpxReader.py` de pyembroidery.
 /// Solo lectura: el escritor de JPX no está documentado por la referencia.
 fn read_jpx(data: &[u8]) -> Result<Design, String> {
-    let start = le32(data, 0).ok_or("Archivo JPX demasiado corto")? as usize;
+    let start = le32(data, 0).ok_or(t("Archivo JPX demasiado corto"))? as usize;
     if start < 0x20 || start >= data.len() {
-        return Err("JPX: inicio de puntadas fuera de rango".into());
+        return Err(t("JPX: inicio de puntadas fuera de rango").into());
     }
     let colors = le32(data, 0x20).unwrap_or(0) as usize;
     let mut threads = Vec::new();
@@ -2009,7 +2010,7 @@ pub fn read_any(ext: &str, data: &[u8]) -> Result<Design, String> {
         "u01" => read_u01(data),
         "shv" => read_shv(data),
         "jpx" => read_jpx(data),
-        other => Err(format!("Formato .{} no soportado todavía", other)),
+        other => Err(tf("Formato .{} no soportado todavía", &[&format!("{:}", other)])),
     }
 }
 
@@ -2025,7 +2026,7 @@ pub fn write_any(design: &Design, ext: &str) -> Result<Vec<u8>, String> {
         "sew" => Ok(write_sew(design)),
         "pcs" | "pcq" | "pcd" => Ok(write_pcs(design)),
         "u01" => Ok(write_u01(design)),
-        other => Err(format!("Guardar en .{} no soportado todavía", other)),
+        other => Err(tf("Guardar en .{} no soportado todavía", &[&format!("{:}", other)])),
     }
 }
 

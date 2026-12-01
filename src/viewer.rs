@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 //! Lienzo del visor: cuadrícula, reglas, retícula de origen, puntadas,
 //! herramientas de digitalización y zoom/pan.
 
@@ -8,6 +8,7 @@ use crate::design::{
     self, dist_to_polyline, point_in_polygon, Design, EmbObject, FringeParams, Join, ObjKind,
     DEFAULT_PALETTE,
 };
+use crate::i18n::{t, tf};
 
 /// Escala inicial: 3 px por mm.
 const INITIAL_SCALE: f32 = 3.0;
@@ -114,58 +115,58 @@ pub enum StubTool {
 impl StubTool {
     pub fn hint(&self) -> &'static str {
         match self {
-            StubTool::ShowNodes => "Nodos: muestra los puntos de control de la selección",
+            StubTool::ShowNodes => t("Nodos: muestra los puntos de control de la selección"),
             StubTool::ShowBezier => {
-                "Bézier: tiradores en Reforma; doble clic en un nodo lo suaviza o lo hace esquina"
+                t("Bézier: tiradores en Reforma; doble clic en un nodo lo suaviza o lo hace esquina")
             }
-            StubTool::ShowStitchAngles => "Mostrar ángulos de puntada (en desarrollo)",
-            StubTool::ShowEntryExit => "Mostrar entrada/salida de objetos (en desarrollo)",
-            StubTool::StitchEdit => "Editar puntadas: clic = elegir una puntada · arrastra = moverla · Supr = borrarla · Ctrl+Z = deshacer",
-            StubTool::KeepLastStitch => "Conservar la última puntada del objeto (clic sobre un objeto)",
-            StubTool::OmitLastStitch => "Omitir la última puntada del objeto (clic sobre un objeto)",
-            StubTool::TeamNames => "Equipos: clic en el lienzo y escribe los nombres (uno por línea)",
+            StubTool::ShowStitchAngles => t("Mostrar ángulos de puntada (en desarrollo)"),
+            StubTool::ShowEntryExit => t("Mostrar entrada/salida de objetos (en desarrollo)"),
+            StubTool::StitchEdit => t("Editar puntadas: clic = elegir una puntada · arrastra = moverla · Supr = borrarla · Ctrl+Z = deshacer"),
+            StubTool::KeepLastStitch => t("Conservar la última puntada del objeto (clic sobre un objeto)"),
+            StubTool::OmitLastStitch => t("Omitir la última puntada del objeto (clic sobre un objeto)"),
+            StubTool::TeamNames => t("Equipos: clic en el lienzo y escribe los nombres (uno por línea)"),
             StubTool::Monogram => {
-                "Monograma: clic en el lienzo para colocar iniciales con marco y borde satén"
+                t("Monograma: clic en el lienzo para colocar iniciales con marco y borde satén")
             }
             StubTool::Buttonhole => {
-                "Ojal: clic en el lienzo = ranura con ribete satén (tamaño en la cinta)"
+                t("Ojal: clic en el lienzo = ranura con ribete satén (tamaño en la cinta)")
             }
             StubTool::Laydown => {
-                "Puntada de base: clic en un relleno = rejilla cruzada bajo el tatami"
+                t("Puntada de base: clic en un relleno = rejilla cruzada bajo el tatami")
             }
             StubTool::SimpleOffsets => {
-                "Desfase simple: clic en un objeto = contorno paralelo a la distancia configurada"
+                t("Desfase simple: clic en un objeto = contorno paralelo a la distancia configurada")
             }
             StubTool::OutlinesOffsets => {
-                "Contornos múltiples: clic = varios contornos separados (ajusta anillos y distancia)"
+                t("Contornos múltiples: clic = varios contornos separados (ajusta anillos y distancia)")
             }
             StubTool::OpenOffsets => {
-                "Desfases abiertos: clic = contorno a ambos lados del trazado, en varios anillos"
+                t("Desfases abiertos: clic = contorno a ambos lados del trazado, en varios anillos")
             }
             StubTool::AddBorder => {
-                "Borde satén: clic en un contorno = ribete de satén del ancho configurado"
+                t("Borde satén: clic en un contorno = ribete de satén del ancho configurado")
             }
             StubTool::MultiBlend => {
-                "Mezcla: con dos contornos cerrados seleccionados, crea las formas intermedias"
+                t("Mezcla: con dos contornos cerrados seleccionados, crea las formas intermedias")
             }
             StubTool::AutoDigitizing => {
-                "Digitalización automática: elige un PNG y crea rellenos con sus contornos y colores"
+                t("Digitalización automática: elige un PNG y crea rellenos con sus contornos y colores")
             }
             StubTool::Envelope => {
-                "Envolvente: con lettering seleccionado, marca inicio, curvatura y fin de la línea base"
+                t("Envolvente: con lettering seleccionado, marca inicio, curvatura y fin de la línea base")
             }
             StubTool::TextCurve => {
-                "Curva de texto: arrastra nodos y tiradores · doble clic en un tramo = añadir nodo · clic derecho en un nodo = borrarlo"
+                t("Curva de texto: arrastra nodos y tiradores · doble clic en un tramo = añadir nodo · clic derecho en un nodo = borrarlo")
             }
             StubTool::Shaping => {
-                "Conformado: arrastra sobre la selección para empujar sus puntos (radio en la cinta)"
+                t("Conformado: arrastra sobre la selección para empujar sus puntos (radio en la cinta)")
             }
             StubTool::MirrorMerge => {
-                "Fusión por espejo: clic = eje vertical · Alt+clic = eje horizontal · fusiona los trazos que lo tocan"
+                t("Fusión por espejo: clic = eje vertical · Alt+clic = eje horizontal · fusiona los trazos que lo tocan")
             }
-            StubTool::AddHole => "Agujero: selecciona un relleno y dibuja el contorno del hueco · Enter/doble clic = aplicar",
-            StubTool::RemoveHoles => "Quitar agujero: clic dentro de un agujero del relleno para abrirlo de nuevo",
-            StubTool::FillHoles => "Rellenar agujeros: clic sobre un relleno (o con uno seleccionado) quita todos sus agujeros",
+            StubTool::AddHole => t("Agujero: selecciona un relleno y dibuja el contorno del hueco · Enter/doble clic = aplicar"),
+            StubTool::RemoveHoles => t("Quitar agujero: clic dentro de un agujero del relleno para abrirlo de nuevo"),
+            StubTool::FillHoles => t("Rellenar agujeros: clic sobre un relleno (o con uno seleccionado) quita todos sus agujeros"),
         }
     }
 }
@@ -174,41 +175,41 @@ impl Tool {
     /// Texto de ayuda contextual para la barra de estado (base de tutoriales).
     pub fn hint(&self) -> &'static str {
         match self {
-            Tool::Select => "Selección: clic = seleccionar · arrastrar en vacío = marco de selección · arrastrar objeto = mover · Supr = borrar",
-            Tool::Reforma => "Reforma: selecciona un objeto y arrastra sus puntos · doble clic en un tramo = insertar punto · clic derecho en un punto = borrar",
-            Tool::FreehandSelect => "Selección libre: arrastra un trazo cerrado alrededor de los objetos que quieras seleccionar",
-            Tool::SelectCurrent => "Seleccionar actual: clic sobre un objeto para seleccionarlo",
-            Tool::PolygonSelect => "Selección polígono: marca vértices alrededor de los objetos · Enter/cierre para seleccionar",
-            Tool::PolylineSelect => "Selección polilínea: traza una línea que toque los objetos · Enter para seleccionar",
-            Tool::FreehandOpen => "Forma abierta a mano alzada: arrastra para dibujar una corrida libre",
-            Tool::FreehandClosed => "Forma cerrada a mano alzada: arrastra para dibujar un relleno libre",
-            Tool::StitchAngle => "Ángulo de puntada: arrastra una línea sobre un relleno seleccionado para fijar su ángulo",
+            Tool::Select => t("Selección: clic = seleccionar · arrastrar en vacío = marco de selección · arrastrar objeto = mover · Supr = borrar"),
+            Tool::Reforma => t("Reforma: selecciona un objeto y arrastra sus puntos · doble clic en un tramo = insertar punto · clic derecho en un punto = borrar"),
+            Tool::FreehandSelect => t("Selección libre: arrastra un trazo cerrado alrededor de los objetos que quieras seleccionar"),
+            Tool::SelectCurrent => t("Seleccionar actual: clic sobre un objeto para seleccionarlo"),
+            Tool::PolygonSelect => t("Selección polígono: marca vértices alrededor de los objetos · Enter/cierre para seleccionar"),
+            Tool::PolylineSelect => t("Selección polilínea: traza una línea que toque los objetos · Enter para seleccionar"),
+            Tool::FreehandOpen => t("Forma abierta a mano alzada: arrastra para dibujar una corrida libre"),
+            Tool::FreehandClosed => t("Forma cerrada a mano alzada: arrastra para dibujar un relleno libre"),
+            Tool::StitchAngle => t("Ángulo de puntada: arrastra una línea sobre un relleno seleccionado para fijar su ángulo"),
             Tool::Stub(k) => k.hint(),
-            Tool::Zoom => "Zoom: clic = acercar · clic derecho = alejar · arrastra un rectángulo para ampliar esa zona",
-            Tool::Pan => "Desplazar: arrastra el lienzo (o usa el botón central en cualquier herramienta)",
-            Tool::Run => "Puntada corrida: clic = puntos · Enter/doble clic/clic derecho = finalizar · Backspace = borrar punto · Esc = cancelar",
-            Tool::TripleRun => "Puntada triple: igual que la corrida, con 3 pasadas",
-            Tool::Bean => "Puntada bean 3x: cada tramo se cose ida-vuelta-ida (refuerzo)",
-            Tool::Satin => "Línea satén: marca el eje con clics · Enter = coser (ancho ajustable en Propiedades)",
-            Tool::Fringe => "Flecos (fringe): marca la línea de anclaje con clics · Enter = crear · el satén sale hacia el lado elegido (8 mm por defecto)",
-            Tool::InputA => "Entrada A: alterna puntos de ambos bordes (A-B-A-B…) · Enter = columna",
-            Tool::InputB => "Entrada B: columnas de bordes curvos (suavizado automático) · Enter = coser",
-            Tool::InputC => "Entrada C: bordes curvos con subcapa central de corrida · Enter = coser",
-            Tool::Fill => "Relleno: traza el contorno cerrado con clics · Enter/clic derecho = rellenar",
-            Tool::Polygon => "Polígono: clic = vértices · Enter = cerrar y rellenar",
-            Tool::Circle => "Círculo: clic centro y clic radio (o arrastra)",
-            Tool::Ellipse => "Elipse: arrastra el rectángulo que la contiene (o dos clics)",
-            Tool::Rect => "Rectángulo: arrastra esquina opuesta (o dos clics)",
-            Tool::Diamond => "Diamante: arrastra (o dos clics)",
-            Tool::Hexagon => "Hexágono: arrastra (o dos clics)",
-            Tool::Triangle => "Triángulo: arrastra el rectángulo que lo contiene (o dos clics)",
-            Tool::Star => "Estrella de 5 puntas: arrastra (o dos clics)",
-            Tool::Heart => "Corazón: arrastra (o dos clics)",
-            Tool::Cross => "Cruz: arrastra (o dos clics)",
-            Tool::RoundedRect => "Rectángulo redondeado: arrastra (o dos clics)",
-            Tool::Arc => "Arco: clic inicio · clic final · clic de curvatura (3 clics)",
-            Tool::Lettering => "Lettering: clic en el lienzo y escribe el texto (acentos, ñ, minúsculas)",
-            Tool::PickColor => "Cuentagotas: clic sobre un objeto para tomar su color",
+            Tool::Zoom => t("Zoom: clic = acercar · clic derecho = alejar · arrastra un rectángulo para ampliar esa zona"),
+            Tool::Pan => t("Desplazar: arrastra el lienzo (o usa el botón central en cualquier herramienta)"),
+            Tool::Run => t("Puntada corrida: clic = puntos · Enter/doble clic/clic derecho = finalizar · Backspace = borrar punto · Esc = cancelar"),
+            Tool::TripleRun => t("Puntada triple: igual que la corrida, con 3 pasadas"),
+            Tool::Bean => t("Puntada bean 3x: cada tramo se cose ida-vuelta-ida (refuerzo)"),
+            Tool::Satin => t("Línea satén: marca el eje con clics · Enter = coser (ancho ajustable en Propiedades)"),
+            Tool::Fringe => t("Flecos (fringe): marca la línea de anclaje con clics · Enter = crear · el satén sale hacia el lado elegido (8 mm por defecto)"),
+            Tool::InputA => t("Entrada A: alterna puntos de ambos bordes (A-B-A-B…) · Enter = columna"),
+            Tool::InputB => t("Entrada B: columnas de bordes curvos (suavizado automático) · Enter = coser"),
+            Tool::InputC => t("Entrada C: bordes curvos con subcapa central de corrida · Enter = coser"),
+            Tool::Fill => t("Relleno: traza el contorno cerrado con clics · Enter/clic derecho = rellenar"),
+            Tool::Polygon => t("Polígono: clic = vértices · Enter = cerrar y rellenar"),
+            Tool::Circle => t("Círculo: clic centro y clic radio (o arrastra)"),
+            Tool::Ellipse => t("Elipse: arrastra el rectángulo que la contiene (o dos clics)"),
+            Tool::Rect => t("Rectángulo: arrastra esquina opuesta (o dos clics)"),
+            Tool::Diamond => t("Diamante: arrastra (o dos clics)"),
+            Tool::Hexagon => t("Hexágono: arrastra (o dos clics)"),
+            Tool::Triangle => t("Triángulo: arrastra el rectángulo que lo contiene (o dos clics)"),
+            Tool::Star => t("Estrella de 5 puntas: arrastra (o dos clics)"),
+            Tool::Heart => t("Corazón: arrastra (o dos clics)"),
+            Tool::Cross => t("Cruz: arrastra (o dos clics)"),
+            Tool::RoundedRect => t("Rectángulo redondeado: arrastra (o dos clics)"),
+            Tool::Arc => t("Arco: clic inicio · clic final · clic de curvatura (3 clics)"),
+            Tool::Lettering => t("Lettering: clic en el lienzo y escribe el texto (acentos, ñ, minúsculas)"),
+            Tool::PickColor => t("Cuentagotas: clic sobre un objeto para tomar su color"),
         }
     }
 }
@@ -688,8 +689,8 @@ pub const MM_PER_INCH: f32 = 25.4;
 impl Units {
     pub fn name(self) -> &'static str {
         match self {
-            Units::Metric => "Métrico (mm)",
-            Units::Imperial => "Imperial (in)",
+            Units::Metric => t("Métrico (mm)"),
+            Units::Imperial => t("Imperial (in)"),
         }
     }
 
@@ -1342,7 +1343,12 @@ pub fn show_canvas(
             painter.text(
                 rr.left_top() + Vec2::new(4.0, 4.0),
                 egui::Align2::LEFT_TOP,
-                format!("Bastidor {:.0} × {:.0} mm", viewer.hoop.0, viewer.hoop.1),
+                format!(
+                    "{} {:.0} × {:.0} mm",
+                    t("Bastidor"),
+                    viewer.hoop.0,
+                    viewer.hoop.1
+                ),
                 FontId::proportional(10.0),
                 hoop_color,
             );
@@ -2007,8 +2013,7 @@ pub fn show_canvas(
                         };
                         if targets.is_empty() {
                             notice_local = Some(
-                                "Envolvente: selecciona un objeto de lettering antes de dibujar la curva"
-                                    .into(),
+                                t("Envolvente: selecciona un objeto de lettering antes de dibujar la curva").into(),
                             );
                         } else {
                             edit.snapshot();
@@ -2017,7 +2022,7 @@ pub fn show_canvas(
                             }
                             edit.selected = vec![];
                             notice_local =
-                                Some("Envolvente aplicada a la línea base del lettering".into());
+                                Some(t("Envolvente aplicada a la línea base del lettering").into());
                             dirty_local = true;
                         }
                         edit.pending.clear();
@@ -2057,21 +2062,23 @@ pub fn show_canvas(
                         if res.created + res.merged > 0 {
                             edit.selected = res.selected;
                             dirty_local = true;
-                            notice_local = Some(format!(
+                            notice_local = Some(tf(
                                 "Fusión por espejo ({}): {} copias, {} trazos unidos{}",
-                                axis.label(),
-                                res.created,
-                                res.merged,
-                                if res.skipped > 0 {
-                                    format!(", {} omitidos", res.skipped)
-                                } else {
-                                    String::new()
-                                }
+                                &[
+                                    axis.label(),
+                                    &format!("{}", res.created),
+                                    &format!("{}", res.merged),
+                                    &if res.skipped > 0 {
+                                        tf(", {} omitidos", &[&format!("{}", res.skipped)])
+                                    } else {
+                                        String::new()
+                                    },
+                                ],
                             ));
                         } else {
                             edit.undo.pop();
                             notice_local =
-                                Some("Fusión por espejo: nada que reflejar en la selección".into());
+                                Some(t("Fusión por espejo: nada que reflejar en la selección").into());
                         }
                     }
                 }
@@ -2633,7 +2640,7 @@ pub fn show_canvas(
                                 i + 1,
                                 st.x,
                                 st.y,
-                                if st.jump { "  (salto)" } else { "" }
+                                if st.jump { format!("  {}", t("(salto)")) } else { String::new() }
                             ),
                             FontId::proportional(10.0),
                             Color32::from_rgb(0x20, 0x20, 0x20),

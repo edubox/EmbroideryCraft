@@ -8,6 +8,12 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+#[path = "../i18n.rs"]
+#[allow(dead_code)]
+mod i18n;
+
+use i18n::{t, tf};
+
 #[cfg(windows)]
 #[allow(dead_code)]
 #[path = "comun/mod.rs"]
@@ -15,6 +21,8 @@ mod comun;
 
 #[cfg(windows)]
 fn main() {
+    i18n::init();
+
     use std::path::{Path, PathBuf};
 
     let directory = std::env::current_exe()
@@ -25,7 +33,7 @@ fn main() {
     let info = match comun::uninstall_info(&directory) {
         Ok(info) => info,
         Err(error) => {
-            comun::message::error(&error, "Desinstalar EmbroideryCraft");
+            comun::message::error(&error, t("Desinstalar EmbroideryCraft"));
             return;
         }
     };
@@ -35,42 +43,43 @@ fn main() {
         .as_ref()
         .map(|version| format!(" {version}"))
         .unwrap_or_default();
-    let question = format!(
-        "¿Desinstalar EmbroideryCraft{version}?\n\nSe eliminarán los archivos de:\n{}\n\nTus diseños, preferencias y lista de recientes no se tocarán.",
-        info.directory.display()
+    let question = tf(
+        "¿Desinstalar EmbroideryCraft{}?\n\nSe eliminarán los archivos de:\n{}\n\nTus diseños, preferencias y lista de recientes no se tocarán.",
+        &[&version, &info.directory.display().to_string()],
     );
-    if !comun::message::confirm(&question, "Desinstalar EmbroideryCraft") {
+    if !comun::message::confirm(&question, t("Desinstalar EmbroideryCraft")) {
         return;
     }
 
     match comun::remove_installation(&info) {
         Ok(warnings) => {
-            let mut text = format!(
-                "EmbroideryCraft{version} se ha desinstalado.\n\nLa carpeta se eliminará en unos segundos."
+            let mut text = tf(
+                "EmbroideryCraft{} se ha desinstalado.\n\nLa carpeta se eliminará en unos segundos.",
+                &[&version],
             );
             if !warnings.is_empty() {
-                text.push_str("\n\nAvisos:");
+                text.push_str(&format!("\n\n{}", t("Avisos:")));
                 for warning in warnings {
                     text.push_str("\n- ");
                     text.push_str(&warning);
                 }
             }
-            comun::message::info(&text, "Desinstalar EmbroideryCraft");
+            comun::message::info(&text, t("Desinstalar EmbroideryCraft"));
 
             if let Err(error) = comun::schedule_delete(&info.directory) {
                 comun::message::error(
-                    &format!(
-                        "No se pudo programar el borrado de la carpeta:\n{error}\n\nPuedes borrarla manualmente:\n{}",
-                        info.directory.display()
+                    &tf(
+                        "No se pudo programar el borrado de la carpeta:\n{}\n\nPuedes borrarla manualmente:\n{}",
+                        &[&format!("{error}"), &info.directory.display().to_string()],
                     ),
-                    "Desinstalar EmbroideryCraft",
+                    t("Desinstalar EmbroideryCraft"),
                 );
             }
         }
         Err(error) => {
             comun::message::error(
-                &format!("No se pudo desinstalar EmbroideryCraft:\n{error}"),
-                "Desinstalar EmbroideryCraft",
+                &tf("No se pudo desinstalar EmbroideryCraft:\n{}", &[&format!("{error}")]),
+                t("Desinstalar EmbroideryCraft"),
             );
         }
     }
@@ -78,5 +87,5 @@ fn main() {
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("El desinstalador solo está disponible en Windows.");
+    eprintln!("{}", t("El desinstalador solo está disponible en Windows."));
 }

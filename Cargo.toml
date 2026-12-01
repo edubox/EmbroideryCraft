@@ -1,6 +1,6 @@
 [package]
 name = "embroiderycraft"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "EmbroideryCraft — editor y visor de bordados (digitalización, formatos de máquina y colorways)"
 license = "GPL-3.0-or-later"
@@ -22,6 +22,7 @@ semver = "1"
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",

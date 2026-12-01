@@ -2,7 +2,7 @@
 
 **Español** · [English](manual.en.md)
 
-**Versión 1.0.0** · Licencia GPL-3.0-or-later
+**Versión 1.1.0** · Licencia GPL-3.0-or-later
 Proyecto: <https://github.com/edubox/EmbroideryCraft>
 
 Este manual explica, con palabras sencillas y capturas, cómo instalar
@@ -73,7 +73,7 @@ administrador**.
 
 ### Windows
 
-1. Descarga `EmbroideryCraft-1.0.0-win64.zip`.
+1. Descarga `EmbroideryCraft-1.1.0-win64.zip`.
 2. Haz clic derecho sobre el ZIP y elige **Extraer todo…**. Extrae la carpeta
    completa, por ejemplo en el Escritorio o en Descargas.
 3. Abre la carpeta extraída y ejecuta **`Instalar EmbroideryCraft.exe`**.
@@ -111,9 +111,9 @@ instalación.
 
 ### Linux
 
-1. Descarga `EmbroideryCraft-1.0.0-linux-x86_64.tar.gz`.
+1. Descarga `EmbroideryCraft-1.1.0-linux-x86_64.tar.gz`.
 2. Extrae el paquete:
-   `tar -xzf EmbroideryCraft-1.0.0-linux-x86_64.tar.gz`
+   `tar -xzf EmbroideryCraft-1.1.0-linux-x86_64.tar.gz`
 3. Entra en la carpeta y ejecuta el instalador:
    `./instalar.sh`
    Instala en `~/.local` (tu carpeta personal) y crea el lanzador del menú de
@@ -136,10 +136,24 @@ Al abrir el programa aparece la pantalla de **Comienzo**:
    primera vez estará vacío; el enlace **Abrir otro diseño…** abre el explorador
    de archivos.
 3. **Ver el proyecto en GitHub**: abre la página del proyecto en el navegador.
-4. **Versión**: número de versión que estás usando (1.0.0 en este manual).
+4. **Versión**: número de versión que estás usando (1.1.0 en este manual).
 
 Desde esta pantalla también se puede arrastrar un archivo de bordado sobre la
 ventana para abrirlo, o usar **Archivo → Abrir…** una vez dentro del editor.
+
+### Idioma de la interfaz
+
+La interfaz, los avisos, el instalador y el desinstalador están traducidos al
+español y al inglés. El idioma se cambia en **Ventana → Idioma**; el programa lo
+recuerda en `%APPDATA%\EmbroideryCraft\idioma.txt` (en Linux,
+`~/.local/share/EmbroideryCraft/idioma.txt`) y la primera vez sigue el idioma
+del sistema.
+
+> **Añadir un idioma.** Cada idioma es un único archivo dentro de `locales/`
+> (`es.lang`, `en.lang`…). Copia `locales/en.lang`, traduce los valores y abre
+> una solicitud de cambio con el `.lang`, el manual traducido y sus propias
+> capturas; consulta [`locales/README.md`](../../locales/README.md). No hay que
+> tocar código Rust.
 
 ---
 
